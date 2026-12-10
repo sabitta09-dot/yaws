@@ -1,0 +1,1 @@
+First YAWS release: new name and logo, liquid-glass UI, Trending, Colour Boost/HDR, AI dubbing.

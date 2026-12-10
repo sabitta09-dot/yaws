@@ -420,6 +420,9 @@ dependencies {
     implementation(libs.androidx.media3.datasource.okhttp)
     implementation(libs.androidx.media3.muxer)
     implementation(libs.androidx.media3.inspector)
+    // YAWS: Colour Boost / HDR video effects and the liquid-glass blur
+    implementation(libs.androidx.media3.effect)
+    implementation(libs.haze)
     implementation(libs.androidx.media)
 
     // --- Database & Storage ---

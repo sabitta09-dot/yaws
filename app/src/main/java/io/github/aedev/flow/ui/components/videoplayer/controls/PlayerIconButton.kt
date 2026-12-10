@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
+import io.github.aedev.flow.ui.yaws.glassRim
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 
@@ -48,7 +49,7 @@ internal fun PlayerPillIconButton(
                 containerColor = containerColor,
                 contentColor = contentColor,
             ),
-        modifier = modifier.size(buttonSize),
+        modifier = modifier.size(buttonSize).glassRim(androidx.compose.foundation.shape.CircleShape, onVideo = true),
         interactionSource = interactionSource,
     ) {
         Icon(

@@ -2260,7 +2260,7 @@ class PlayerPreferences(
     val trendingRegion: Flow<String> =
         context.devicePreferencesDataStore.data
             .map { preferences ->
-                preferences[DeviceKeys.TRENDING_REGION] ?: "US"
+                preferences[DeviceKeys.TRENDING_REGION] ?: "IN"
             }
 
     suspend fun setTrendingRegion(region: String) {

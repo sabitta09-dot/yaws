@@ -107,6 +107,7 @@ fun NavGraphBuilder.flowAppGraph(
                 navController.openShortsOrPlayer(source, disableShortsPlayer)
             },
             onSearchClick = openSearch,
+            onTrendingClick = { navController.navigate("yaws_trending") },
             showSearchAction = showTopBarSearch(),
             onNavigateToHistory = {
                 navController.navigate("history")
@@ -311,6 +312,16 @@ fun NavGraphBuilder.flowAppGraph(
         CompositionLocalProvider(LocalNewSettings provides rememberNewSettings()) {
             EqualizerScreen(onBack = { navController.popBackStack() })
         }
+    }
+
+    // YAWS: the Trending screen, opened from the Trending chip on Home.
+    page("yaws_trending") {
+        io.github.aedev.flow.ui.yaws.TrendingScreen(
+            onBack = { navController.popBackStack() },
+            onVideoClick = { video ->
+                navController.openVideoOrShorts(video, disableShortsPlayer) { playerViewModel.playVideo(it) }
+            },
+        )
     }
 
     page("categories") {

@@ -74,6 +74,7 @@ fun HomeScreen(
     onOpenPreview: (Video, positionMs: Long) -> Unit,
     onShortClick: (ShortsQueueSource) -> Unit,
     onSearchClick: () -> Unit,
+    onTrendingClick: () -> Unit = {},
     showSearchAction: Boolean = true,
     onNavigateToHistory: () -> Unit = {},
     onOpenShortsFeed: () -> Unit = {},
@@ -191,9 +192,12 @@ fun HomeScreen(
                         }
                     },
                 )
-                if (homeFeedEnabled && chips.chips.size > 1) {
+                // YAWS: the chip row always shows, led by the Trending chip.
+                run {
                     HomeChipRow(
                         state = chips,
+                        onTrending = onTrendingClick,
+                        showChips = homeFeedEnabled && chips.chips.size > 1,
                         onSelect = { key ->
                             coroutineScope.launch { headerState.show(headerSpec) }
                             viewModel.selectChip(key)

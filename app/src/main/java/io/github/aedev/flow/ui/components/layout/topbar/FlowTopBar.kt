@@ -15,7 +15,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
+import io.github.aedev.flow.ui.yaws.liquidGlass
 
 /**
  * Which screens show the app-shell actions ([FlowGlobalActions]).
@@ -104,7 +107,12 @@ fun FlowTopBar(
                 }
 
                 onBack != null -> {
-                    IconButton(onClick = onBack) {
+                    // YAWS: a round liquid-glass back button.
+                    io.github.aedev.flow.ui.yaws.GlassIconButton(
+                        onClick = onBack,
+                        modifier = androidx.compose.ui.Modifier.padding(start = 6.dp),
+                        contentDescription = stringResource(R.string.btn_back),
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.btn_back),
@@ -114,9 +122,16 @@ fun FlowTopBar(
             }
         },
         actions = {
-            actions()
-            if (showGlobalActions) {
-                FlowGlobalActionsRow(crowded)
+            // YAWS: the bar's actions (search, notifications, settings, profile) sit together in
+            // one liquid-glass capsule, like iOS toolbars. An empty group draws nothing.
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.padding(end = 6.dp).liquidGlass(),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                actions()
+                if (showGlobalActions) {
+                    FlowGlobalActionsRow(crowded)
+                }
             }
         },
         colors = FlowTopBarDefaults.colors(),
@@ -154,3 +169,4 @@ private fun FlowTopBarTitle(
         }
     }
 }
+

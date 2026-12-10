@@ -78,10 +78,13 @@ fun SettingsPage(
         if (index >= 0) listState.animateScrollToItem(index, HIGHLIGHT_VISIBLE_OFFSET_PX)
     }
 
+    // YAWS: every settings page is a stack of frosted-glass cards over a soft colourful backdrop.
+    io.github.aedev.flow.ui.yaws.YawsGlassBackdrop(modifier) {
+    io.github.aedev.flow.ui.yaws.ProvideGlassColors {
     Scaffold(
-        modifier = modifier,
+        modifier = Modifier,
         contentWindowInsets = WindowInsets(0.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             FlowTopBar(
                 title = title,
@@ -118,6 +121,8 @@ fun SettingsPage(
                 }
             }
         }
+    }
+    }
     }
 }
 

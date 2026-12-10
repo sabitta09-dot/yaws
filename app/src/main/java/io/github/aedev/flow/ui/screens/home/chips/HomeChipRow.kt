@@ -27,6 +27,8 @@ internal fun HomeChipRow(
     state: HomeChipsState,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onTrending: (() -> Unit)? = null,
+    showChips: Boolean = true,
 ) {
     LazyRow(
         modifier =
@@ -37,7 +39,10 @@ internal fun HomeChipRow(
         horizontalArrangement = Arrangement.spacedBy(ChipSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(state.chips, key = { it.key }) { chip ->
+        if (onTrending != null) {
+            item(key = "yaws_trending") { io.github.aedev.flow.ui.yaws.TrendingChip(onClick = onTrending) }
+        }
+        items(if (showChips) state.chips else emptyList(), key = { it.key }) { chip ->
             val label = chip.label()
             val description = stringResource(R.string.home_chip_description, label)
             FlowFilterChip(

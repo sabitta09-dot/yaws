@@ -8,6 +8,12 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavBackStackEntry
 import io.github.aedev.flow.ui.components.layout.navigation.FlowTab
 import io.github.aedev.flow.ui.theme.NavigationMotion
@@ -90,32 +96,60 @@ internal class FlowNavTransitions(
     val enter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kind()) {
             NavTransitionKind.NONE -> EnterTransition.None
-            NavTransitionKind.TAB -> fadeIn(NavigationMotion.TabFadeIn)
-            NavTransitionKind.PAGE -> slideIntoContainer(SlideDirection.Start, pageSlide())
+            NavTransitionKind.TAB -> fadeIn(YawsMotion.fade()) + scaleIn(YawsMotion.scale(), initialScale = 0.96f)
+            NavTransitionKind.PAGE ->
+                if (reducedMotion()) {
+                    slideIntoContainer(SlideDirection.Start, pageSlide())
+                } else {
+                    slideIntoContainer(SlideDirection.Start, YawsMotion.slide()) +
+                        fadeIn(YawsMotion.fade(), initialAlpha = 0.4f) +
+                        scaleIn(YawsMotion.scale(), initialScale = 0.94f)
+                }
         }
     }
 
     val exit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kind()) {
             NavTransitionKind.NONE -> ExitTransition.None
-            NavTransitionKind.TAB -> fadeOut(NavigationMotion.TabFadeOut)
-            NavTransitionKind.PAGE -> slideOutOfContainer(SlideDirection.Start, pageSlide()) { it / UNDERNEATH_SHARE }
+            NavTransitionKind.TAB -> fadeOut(YawsMotion.fade()) + scaleOut(YawsMotion.scale(), targetScale = 1.02f)
+            NavTransitionKind.PAGE ->
+                if (reducedMotion()) {
+                    slideOutOfContainer(SlideDirection.Start, pageSlide()) { it / UNDERNEATH_SHARE }
+                } else {
+                    slideOutOfContainer(SlideDirection.Start, YawsMotion.slide()) { it / UNDERNEATH_SHARE } +
+                        scaleOut(YawsMotion.scale(), targetScale = 0.95f) +
+                        fadeOut(YawsMotion.fade(), targetAlpha = 0.6f)
+                }
         }
     }
 
     val popEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition = {
         when (kind()) {
             NavTransitionKind.NONE -> EnterTransition.None
-            NavTransitionKind.TAB -> fadeIn(NavigationMotion.TabFadeIn)
-            NavTransitionKind.PAGE -> slideIntoContainer(SlideDirection.End, pageSlide()) { it / UNDERNEATH_SHARE }
+            NavTransitionKind.TAB -> fadeIn(YawsMotion.fade()) + scaleIn(YawsMotion.scale(), initialScale = 0.96f)
+            NavTransitionKind.PAGE ->
+                if (reducedMotion()) {
+                    slideIntoContainer(SlideDirection.End, pageSlide()) { it / UNDERNEATH_SHARE }
+                } else {
+                    slideIntoContainer(SlideDirection.End, YawsMotion.slide()) { it / UNDERNEATH_SHARE } +
+                        scaleIn(YawsMotion.scale(), initialScale = 0.95f) +
+                        fadeIn(YawsMotion.fade(), initialAlpha = 0.6f)
+                }
         }
     }
 
     val popExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = {
         when (kind()) {
             NavTransitionKind.NONE -> ExitTransition.None
-            NavTransitionKind.TAB -> fadeOut(NavigationMotion.TabFadeOut)
-            NavTransitionKind.PAGE -> slideOutOfContainer(SlideDirection.End, pageSlide())
+            NavTransitionKind.TAB -> fadeOut(YawsMotion.fade()) + scaleOut(YawsMotion.scale(), targetScale = 1.02f)
+            NavTransitionKind.PAGE ->
+                if (reducedMotion()) {
+                    slideOutOfContainer(SlideDirection.End, pageSlide())
+                } else {
+                    slideOutOfContainer(SlideDirection.End, YawsMotion.slide()) +
+                        scaleOut(YawsMotion.scale(), targetScale = 0.94f) +
+                        fadeOut(YawsMotion.fade(), targetAlpha = 0.4f)
+                }
         }
     }
 
@@ -143,3 +177,12 @@ internal class FlowNavTransitions(
 
 private const val PREDICTIVE_BACK_DURATION_MS = 300
 private const val UNDERNEATH_SHARE = 4
+
+/** YAWS: spring-based screen motion (slide + scale + fade), a little bouncy like iOS. */
+internal object YawsMotion {
+    fun slide(): FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.86f, stiffness = 420f, visibilityThreshold = IntOffset(1, 1))
+
+    fun scale(): FiniteAnimationSpec<Float> = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+
+    fun fade(): FiniteAnimationSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+}

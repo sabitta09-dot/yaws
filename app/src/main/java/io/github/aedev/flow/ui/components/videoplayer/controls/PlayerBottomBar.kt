@@ -43,6 +43,8 @@ import io.github.aedev.flow.ui.theme.PlayerScrim
 import io.github.aedev.flow.ui.theme.PlayerScrimAffordance
 import io.github.aedev.flow.ui.theme.PlayerScrimContent
 import io.github.aedev.flow.ui.theme.PlayerScrimContentSecondary
+import io.github.aedev.flow.ui.yaws.YawsPlayerChips
+import io.github.aedev.flow.ui.yaws.glassRim
 
 /** A tappable text pill on video: the playback speed and the current quality. */
 @Composable
@@ -62,7 +64,8 @@ private fun PlayerLabelPill(
         modifier =
             Modifier
                 .height(height)
-                .widthIn(min = height),
+                .widthIn(min = height)
+                .glassRim(CircleShape, onVideo = true),
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -170,7 +173,10 @@ internal fun PlayerBottomBar(
                     isLive = isLive,
                     showRemainingTime = showRemainingTime,
                     onClick = if (isLive) actions.onLiveClick else actions.onToggleRemainingTime,
-                    modifier = Modifier.height(metrics.pillHeight),
+                    modifier =
+                        Modifier
+                            .height(metrics.pillHeight)
+                            .then(if (isPortraitFullscreen) Modifier else Modifier.glassRim(CircleShape, onVideo = true)),
                     containerColor =
                         if (isPortraitFullscreen) Color.Transparent else PlayerScrimAffordance,
                     isLayerVisible = isLayerVisible,
@@ -220,6 +226,9 @@ internal fun PlayerBottomBar(
                         height = metrics.pillHeight,
                     )
                 }
+
+                // YAWS: Colour Boost, HDR and AI language chips, just before the quality chip.
+                YawsPlayerChips(height = metrics.pillHeight, roomy = isFullscreen && !isPortraitFullscreen)
 
                 if (compactQualityLabel != null) {
                     PlayerLabelPill(

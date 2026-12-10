@@ -21,6 +21,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
 import io.github.aedev.flow.ui.utils.isMediumWidth
+import io.github.aedev.flow.ui.yaws.liquidGlass
 
 internal const val MAX_BAR_TABS = 5
 
@@ -41,8 +42,9 @@ internal fun FlowNavigationBar(
     val (barTabs, overflowTabs) = splitTabsForOverflow(tabs, MAX_BAR_TABS)
 
     ShortNavigationBar(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.surface,
+        // YAWS: a frosted glass bar over the blurred page instead of a solid surface.
+        modifier = modifier.liquidGlass(androidx.compose.ui.graphics.RectangleShape),
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         arrangement =
             if (horizontalItems) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight,
     ) {

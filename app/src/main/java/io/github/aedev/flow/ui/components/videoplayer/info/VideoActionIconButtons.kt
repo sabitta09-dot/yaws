@@ -2,6 +2,7 @@ package io.github.aedev.flow.ui.components.videoplayer.info
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import io.github.aedev.flow.ui.yaws.glassRim
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
@@ -49,12 +50,12 @@ internal fun ActionIconToggle(
                 ),
             colors =
                 IconButtonDefaults.filledTonalIconToggleButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = io.github.aedev.flow.ui.yaws.YawsGlass.fill(MaterialTheme.colorScheme, 0.5f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
-            modifier = Modifier.size(IconButtonDefaults.smallContainerSize()),
+            modifier = Modifier.size(IconButtonDefaults.smallContainerSize()).then(Modifier.glassRim(CircleShape)),
         ) {
             Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(IconButtonDefaults.smallIconSize))
         }
@@ -80,10 +81,10 @@ internal fun ActionIconButton(
             shapes = IconButtonDefaults.shapes(),
             colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = io.github.aedev.flow.ui.yaws.YawsGlass.fill(MaterialTheme.colorScheme, 0.5f),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ),
-            modifier = Modifier.size(IconButtonDefaults.smallContainerSize()),
+            modifier = Modifier.size(IconButtonDefaults.smallContainerSize()).then(Modifier.glassRim(CircleShape)),
         ) {
             Icon(imageVector = icon, contentDescription = label, modifier = Modifier.size(IconButtonDefaults.smallIconSize))
         }

@@ -68,3 +68,7 @@
 
 ## DedupingAnalyticsCollector proxies this interface, so it must stay a real interface (#2591)
 -keep interface androidx.media3.exoplayer.analytics.AnalyticsCollector
+
+# YAWS: Media3 loads the video effect pipeline by reflection (Colour Boost / HDR).
+-keep class androidx.media3.effect.** { *; }
+-dontwarn androidx.media3.effect.**

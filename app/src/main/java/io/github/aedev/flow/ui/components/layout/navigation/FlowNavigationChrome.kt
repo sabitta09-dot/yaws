@@ -44,6 +44,8 @@ import io.github.aedev.flow.ui.utils.LocalWindowIsLandscape
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
 import io.github.aedev.flow.ui.utils.isExpandedWidth
 import io.github.aedev.flow.ui.utils.isMediumHeight
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 
 const val FLOW_NAV_BAR_TAG = "flow_nav_bar"
@@ -146,8 +148,15 @@ fun FlowNavigationChrome(
                         },
                     ),
         ) {
-            content()
+            // YAWS: the page content is the Haze source the glass navigation bar blurs.
+            val hazeState = rememberHazeState()
+            Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+                content()
+            }
             if (!usesRail) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    io.github.aedev.flow.ui.yaws.LocalYawsHazeState provides hazeState,
+                ) {
                 NavigationBarSlot(
                     tabs = tabs,
                     selectedTab = selectedTab,
@@ -160,6 +169,7 @@ fun FlowNavigationChrome(
                     look = barLook,
                     onHeightChanged = onBarHeightChanged,
                 )
+                }
             }
         }
     }

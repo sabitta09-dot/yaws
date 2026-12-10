@@ -881,6 +881,8 @@ class EnhancedPlayerManager private constructor() {
                 bandwidthMeter = bandwidthMeter!!,
                 dataSourceFactory = cacheManager?.getDataSourceFactory(),
             )
+        // YAWS: Colour Boost / HDR need their effect pipeline set before the first prepare.
+        player?.let { io.github.aedev.flow.player.yaws.YawsVideoFx.onPlayerCreated(context, it) }
         analyticsLogger = PlaybackAnalyticsLogger(TAG) { currentVideoId }.also { player?.addAnalyticsListener(it) }
         diskReadAhead =
             player?.let { built ->
@@ -3019,6 +3021,9 @@ class EnhancedPlayerManager private constructor() {
     }
 
     fun getPlayer(): ExoPlayer? = player
+
+    /** YAWS: the caption tracks of the playing video, which AI dubbing reads and translates. */
+    fun yawsCaptionTracks(): List<io.github.aedev.flow.player.stream.ResolvedCaption> = subtitleTracks.captions
 
     internal fun statsReadings(): PlayerStatsReadings =
         PlayerStatsReadings(

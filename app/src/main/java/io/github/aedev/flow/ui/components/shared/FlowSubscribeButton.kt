@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import io.github.aedev.flow.ui.yaws.glassRim
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.StickyNote2
@@ -128,11 +129,14 @@ fun FlowSubscribeButton(
                 contentColor = tint.onContainer,
             )
         } else {
-            ButtonDefaults.filledTonalButtonColors()
+            // YAWS: glass tonal button.
+            ButtonDefaults.filledTonalButtonColors(
+                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+            )
         }
     val subscribeColors =
         ToggleButtonDefaults.colors(
-            containerColor = tint?.onContainer ?: MaterialTheme.colorScheme.primary,
+            containerColor = tint?.onContainer ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.86f),
             contentColor = tint?.container ?: MaterialTheme.colorScheme.onPrimary,
         )
 
@@ -142,7 +146,7 @@ fun FlowSubscribeButton(
                 onClick = onSubscribedClick,
                 colors = tonalColors,
                 contentPadding = if (compact) ButtonDefaults.ExtraSmallContentPadding else ButtonDefaults.ContentPadding,
-                modifier = Modifier.heightIn(min = containerHeight),
+                modifier = Modifier.heightIn(min = containerHeight).glassRim(CircleShape),
             ) {
                 Text(text = stringResource(R.string.subscribed), maxLines = 1)
             }
@@ -223,7 +227,7 @@ fun FlowSubscribeButton(
                 colors = subscribeColors,
                 contentPadding =
                     if (compact) ButtonDefaults.ExtraSmallContentPadding else SubscribeContentPadding,
-                modifier = fill.heightIn(min = containerHeight),
+                modifier = fill.heightIn(min = containerHeight).glassRim(CircleShape),
             ) {
                 Text(text = stringResource(R.string.subscribe), maxLines = 1)
             }

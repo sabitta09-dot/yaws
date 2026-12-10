@@ -57,6 +57,7 @@ import io.github.aedev.flow.data.local.NavBarLabels
 import io.github.aedev.flow.data.local.NavBarLook
 import io.github.aedev.flow.ui.components.shared.MediaMiniBarDefaults
 import kotlinx.coroutines.launch
+import io.github.aedev.flow.ui.yaws.liquidGlass
 import kotlin.math.roundToInt
 
 private const val SCRUB_SCALE = 1.035f
@@ -163,7 +164,10 @@ internal fun FlowFloatingNavigationBar(
     ) {
         HorizontalFloatingToolbar(
             expanded = true,
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(),
+            // YAWS: a liquid-glass pill; the glass modifier below draws the container.
+            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(toolbarContainerColor = androidx.compose.ui.graphics.Color.Transparent),
+            expandedShadowElevation = 0.dp,
+            collapsedShadowElevation = 0.dp,
             // Items bring their own height; the toolbar's vertical padding would make the bar taller than 64 dp.
             contentPadding = PaddingValues(horizontal = sidePadding),
             modifier =
@@ -179,7 +183,7 @@ internal fun FlowFloatingNavigationBar(
                         scaleX = scrubScale
                         scaleY = scrubScale
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                    },
+                    }.liquidGlass(FloatingToolbarDefaults.ContainerShape),
         ) {
             FloatingNavRow(
                 slots = slots,

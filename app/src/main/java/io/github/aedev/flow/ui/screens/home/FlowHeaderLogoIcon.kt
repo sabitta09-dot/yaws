@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.PathParser
 
 // SVG path data — a single unbreakable token, so the line-length rule cannot be satisfied by wrapping.
@@ -34,53 +35,17 @@ internal fun FlowHeaderLogoIcon(
     isDeepFlowActive: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val onPrimaryColor = MaterialTheme.colorScheme.onPrimary
-
-    val bgPath =
-        remember {
-            PathParser().parsePathString(FLOW_LOGO_BG_PATH).toPath()
-        }
-    val glyphPath =
-        remember {
-            PathParser().parsePathString(FLOW_LOGO_GLYPH_PATH).toPath()
-        }
-    val incognitoPath =
-        remember {
-            PathParser().parsePathString(FLOW_INCOGNITO_GLYPH_PATH).toPath()
-        }
-
-    val glyphAlpha by animateFloatAsState(
-        targetValue = if (isDeepFlowActive) 0f else 1f,
+    // YAWS: the leaf logo; it dims while Deep Flow (private mode) is on.
+    val alpha by animateFloatAsState(
+        targetValue = if (isDeepFlowActive) 0.45f else 1f,
         animationSpec = tween(durationMillis = 250),
-        label = "deepFlowGlyphAlpha",
+        label = "deepFlowLogoAlpha",
     )
-    val incognitoAlpha by animateFloatAsState(
-        targetValue = if (isDeepFlowActive) 1f else 0f,
-        animationSpec = tween(durationMillis = 250),
-        label = "deepFlowIncognitoAlpha",
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(io.github.aedev.flow.R.drawable.yaws_logo),
+        contentDescription = null,
+        modifier = modifier.then(Modifier.graphicsLayerAlpha(alpha)),
     )
-
-    Canvas(modifier = modifier) {
-        val sx = size.width / 24f
-        val sy = size.height / 24f
-        drawContext.canvas.save()
-        drawContext.canvas.scale(sx, sy)
-        drawPath(path = bgPath, color = primaryColor)
-
-        if (glyphAlpha > 0f) {
-            drawPath(path = glyphPath, color = onPrimaryColor.copy(alpha = glyphAlpha))
-        }
-        if (incognitoAlpha > 0f) {
-            val incognitoScale = 0.65f
-            val incognitoOffset = 12f * (1f - incognitoScale)
-            drawContext.canvas.save()
-            drawContext.canvas.translate(incognitoOffset, incognitoOffset)
-            drawContext.canvas.scale(incognitoScale, incognitoScale)
-            drawPath(path = incognitoPath, color = onPrimaryColor.copy(alpha = incognitoAlpha))
-            drawContext.canvas.restore()
-        }
-
-        drawContext.canvas.restore()
-    }
 }
+
+private fun Modifier.graphicsLayerAlpha(alpha: Float): Modifier = this.then(androidx.compose.ui.Modifier.alpha(alpha))

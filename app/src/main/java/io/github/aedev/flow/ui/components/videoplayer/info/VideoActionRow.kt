@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import io.github.aedev.flow.ui.yaws.glassRim
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.StickyNote2
@@ -223,6 +224,8 @@ internal fun SegmentedLikeDislikeButton(
 
     androidx.compose.foundation.layout.Row(
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+        // YAWS: the like/dislike pair is one liquid-glass capsule.
+        modifier = Modifier.glassRim(CircleShape),
     ) {
         ToggleButton(
             checked = isLiked,
@@ -287,6 +290,7 @@ private fun ActionToggle(
         shapes = actionToggleShapes(),
         colors = actionToggleColors(),
         contentPadding = ActionContentPadding,
+        modifier = Modifier.glassRim(CircleShape),
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(ActionIconSize))
         Spacer(modifier = Modifier.width(ActionIconSpacing))
@@ -313,10 +317,11 @@ private fun ActionButton(
         shapes = ButtonDefaults.shapes(),
         colors =
             ButtonDefaults.filledTonalButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = io.github.aedev.flow.ui.yaws.YawsGlass.fill(MaterialTheme.colorScheme, 0.5f),
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
         contentPadding = ActionContentPadding,
+        modifier = Modifier.glassRim(CircleShape),
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(ActionIconSize))
         Spacer(modifier = Modifier.width(ActionIconSpacing))
@@ -332,9 +337,10 @@ private fun ActionButton(
 @Composable
 private fun actionToggleColors() =
     ToggleButtonDefaults.colors(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        // YAWS: translucent glass at rest, a tinted glass when on.
+        containerColor = io.github.aedev.flow.ui.yaws.YawsGlass.fill(MaterialTheme.colorScheme, 0.5f),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+        checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.78f),
         checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     )
 

@@ -1,36 +1,54 @@
 /*
- * YAWS liquid glass
+ * YAWS liquid glass (v2)
  *
  * This file is part of YAWS, a fork of Flow (https://github.com/Flow-Tube/Flow), GPL-3.0.
  *
- * A small toolkit for the frosted, translucent "liquid glass" look used across YAWS:
- *  - [liquidGlass]: a translucent fill, a soft top highlight and a thin bright rim. When a
- *    [HazeState] is provided through [LocalYawsHazeState] (the bottom navigation bar), the content
- *    behind is really blurred with Haze; everywhere else the fill alone gives the frosted look,
- *    which is also the fallback on older Android versions.
- *  - [glassRim]: only the highlight and rim, for Material buttons that already draw a fill.
- *  - [glassPressBounce]: the springy press scale every glass control uses.
- *  - [GlassIconButton] / [GlassChip]: ready-made round and pill glass controls.
- *  - [YawsGlassBackdrop] / [ProvideGlassColors]: a soft colourful backdrop and translucent
- *    surface colours, so whole screens (Settings, sheets) read as glass panes.
+ * The iOS-style "liquid glass" toolkit used across YAWS.
+ *
+ * How the blur works: a container marks the layer that sits *behind* its glass with Haze's
+ * `hazeSource` and hands that [HazeState] to its glass children through [LocalYawsHazeState]
+ * (a glass surface must never be inside the source it blurs, so every container provides the state
+ * only to the overlay that floats over its content):
+ *  - [YawsScaffold]: page content under a glass top bar (content scrolls behind the bar).
+ *  - FlowScrollAwayLayout: the Home / Subscriptions header over the feed.
+ *  - FlowNavigationChrome: the bottom navigation bar over every page.
+ *  - VideoPlayerHost: the player sheets (comments, description, queue, quality...) over the watch page.
+ *  - [YawsGlassBackdrop]: glass cards (Settings, Trending) over a colourful backdrop.
+ *
+ * Blur engine: Haze uses RenderEffect on Android 12+ and RenderScript on Android 8-11, so bars and
+ * sheets get a real blur on every supported phone ([rememberYawsHazeState] enables it everywhere).
+ * Small in-content cards only blur on Android 12+ (cheap on the GPU there); on older phones they use
+ * a frosted fallback tint instead, which keeps scrolling smooth.
  */
 package io.github.aedev.flow.ui.yaws
 
+import android.os.Build
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -38,105 +56,161 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.addOutline
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import io.github.aedev.flow.ui.utils.reachUnderStatusBar
 
-/** The Haze source that glass bars may blur. Only provided where the bar sits outside its source. */
+/** The Haze source the glass surfaces below may blur. Provided only to overlays that sit outside it. */
 val LocalYawsHazeState = staticCompositionLocalOf<HazeState?> { null }
 
-/** Set to false to fall back to the plain translucent look everywhere (kept for low-end devices). */
+/** Set to false to fall back to the plain frosted look everywhere (kept for low-end devices). */
 val LocalYawsGlassBlur = staticCompositionLocalOf { true }
+
+/** True while a [YawsScaffold] or the scroll-away header draws the glass behind a FlowTopBar. */
+val LocalYawsBarGlassHost = staticCompositionLocalOf { false }
+
+/** A Haze state with blur on for every Android version (RenderScript below Android 12). */
+@Composable
+fun rememberYawsHazeState(): HazeState = rememberHazeState(blurEnabled = true)
 
 object YawsGlass {
     val PillShape: Shape = CircleShape
+    val CardShape: Shape = RoundedCornerShape(24.dp)
     val RimWidth: Dp = 1.dp
-    val BlurRadius: Dp = 28.dp
+    val BlurRadius: Dp = 26.dp
 
-    /** Fill used on video, where nothing can be blurred: a dark smoked glass. */
-    val OnVideoFill = Color(0xFF15161A).copy(alpha = 0.42f)
+    /** Fill used on video, where the picture can't be blurred: a dark smoked glass. */
+    val OnVideoFill = Color(0xFF0E0F13).copy(alpha = 0.50f)
+
+    /** Real blur on Android 12+ for in-content cards; bars and sheets blur on every version. */
+    val cheapBlurAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     fun isDark(scheme: ColorScheme): Boolean = scheme.surface.luminance() < 0.5f
 
+    /** The tint over a real blur: very clear, as on iOS. */
+    fun blurTint(scheme: ColorScheme): Color = if (isDark(scheme)) Color.White.copy(alpha = 0.13f) else Color.White.copy(alpha = 0.26f)
+
+    /** The tint when nothing is blurred (older Android for cards, or no source): visibly frosted. */
+    fun frostedTint(scheme: ColorScheme): Color =
+        if (isDark(scheme)) Color(0xFF2B2D34).copy(alpha = 0.62f) else Color(0xFFF7F8FC).copy(alpha = 0.66f)
+
+    /** Kept for v1 callers: a translucent fill for Material buttons that draw their own container. */
     fun fill(
         scheme: ColorScheme,
         alpha: Float = 0.55f,
     ): Color {
-        val base = if (isDark(scheme)) Color(0xFF26272C) else Color(0xFFFDFDFF)
-        return base.copy(alpha = alpha)
+        val base = if (isDark(scheme)) Color(0xFF34363E) else Color(0xFFFFFFFF)
+        return base.copy(alpha = (alpha * 0.7f).coerceIn(0.18f, 0.6f))
     }
 
     fun highlight(dark: Boolean): Brush =
         Brush.verticalGradient(
-            0f to Color.White.copy(alpha = if (dark) 0.16f else 0.55f),
-            0.55f to Color.White.copy(alpha = 0f),
+            0f to Color.White.copy(alpha = if (dark) 0.20f else 0.60f),
+            0.5f to Color.White.copy(alpha = 0f),
         )
 
     fun rim(dark: Boolean): Brush =
         Brush.verticalGradient(
             0f to Color.White.copy(alpha = if (dark) 0.42f else 0.95f),
-            1f to Color.White.copy(alpha = if (dark) 0.08f else 0.30f),
+            1f to Color.White.copy(alpha = if (dark) 0.10f else 0.35f),
         )
 }
 
 /**
- * The liquid-glass container: translucent fill (blurred backdrop when available), a soft top
- * highlight and a thin rim. Apply before padding so the glass covers the whole control.
+ * The liquid-glass container: a real backdrop blur (when a [LocalYawsHazeState] is provided), a
+ * very light tint, a top specular highlight and a bright 1 dp gradient rim. Apply before padding so
+ * the glass covers the whole control.
  *
  * @param onVideo smoked glass for controls drawn over the video picture.
+ * @param bar bars and sheets: blur on every Android version. Cards only blur on Android 12+.
  */
 fun Modifier.liquidGlass(
     shape: Shape = YawsGlass.PillShape,
     onVideo: Boolean = false,
     fillAlpha: Float = 0.55f,
     useBlur: Boolean = true,
+    bar: Boolean = false,
+    rim: Boolean = true,
 ): Modifier =
     composed {
         val scheme = MaterialTheme.colorScheme
         val dark = onVideo || YawsGlass.isDark(scheme)
         val haze = if (onVideo || !useBlur || !LocalYawsGlassBlur.current) null else LocalYawsHazeState.current
-        val fill = if (onVideo) YawsGlass.OnVideoFill else YawsGlass.fill(scheme, if (haze != null) fillAlpha * 0.7f else fillAlpha + 0.15f)
+        val blurOn = bar || YawsGlass.cheapBlurAvailable
+        // Bars/sheets get a dense frost when they can't blur; cards stay clearer so the colour shows.
+        val frosted = YawsGlass.frostedTint(scheme).let { if (bar) it else it.copy(alpha = if (dark) 0.40f else 0.46f) }
         val base = this.clip(shape)
         val filled =
-            if (haze != null) {
-                base.hazeEffect(
-                    state = haze,
-                    style =
-                        HazeStyle(
-                            backgroundColor = scheme.surface,
-                            tint = HazeTint(fill),
-                            blurRadius = YawsGlass.BlurRadius,
-                            noiseFactor = 0.04f,
-                        ),
-                )
-            } else {
-                base.background(fill, shape)
+            when {
+                onVideo -> base.background(YawsGlass.OnVideoFill, shape)
+                haze != null ->
+                    base.hazeEffect(
+                        state = haze,
+                        style =
+                            HazeStyle(
+                                backgroundColor = scheme.background,
+                                tint = HazeTint(YawsGlass.blurTint(scheme)),
+                                blurRadius = YawsGlass.BlurRadius,
+                                noiseFactor = 0.05f,
+                                fallbackTint = HazeTint(frosted),
+                            ),
+                    ) {
+                        blurEnabled = blurOn
+                    }
+                else -> base.background(frosted, shape)
             }
-        filled
-            .background(YawsGlass.highlight(dark), shape)
-            .border(YawsGlass.RimWidth, YawsGlass.rim(dark), shape)
+        val lit = filled.background(YawsGlass.highlight(dark), shape)
+        if (rim) lit.border(YawsGlass.RimWidth, YawsGlass.rim(dark), shape) else lit
+    }
+
+/** A glass bar edge: blur + tint + highlight, with only a hairline at the bottom (top bars). */
+fun Modifier.liquidGlassBar(): Modifier =
+    composed {
+        val dark = YawsGlass.isDark(MaterialTheme.colorScheme)
+        val line = Color.White.copy(alpha = if (dark) 0.22f else 0.7f)
+        this
+            .liquidGlass(RectangleShape, bar = true, rim = false)
+            .drawWithCache {
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(line, topLeft = Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx()))
+                }
+            }
     }
 
 /** Only the glass highlight and rim, for buttons that draw their own (translucent) fill. */
@@ -149,7 +223,7 @@ fun Modifier.glassRim(
         val dark = onVideo || YawsGlass.isDark(MaterialTheme.colorScheme)
         val highlight =
             Brush.verticalGradient(
-                0f to Color.White.copy(alpha = if (dark) 0.12f else 0.30f),
+                0f to Color.White.copy(alpha = if (dark) 0.18f else 0.45f),
                 highlightFraction to Color.White.copy(alpha = 0f),
             )
         // Drawn after the content, so a Material button's own container stays underneath the glass.
@@ -213,8 +287,9 @@ fun GlassIconButton(
 
 /**
  * A glass pill chip with a text label. [selected] lights it with the accent colour, which is how
- * the player's Colour Boost / HDR toggles show they are on.
+ * the player's Colour Boost / HDR toggles show they are on. [onLongClick] adds a long press.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassChip(
     label: String,
@@ -223,6 +298,7 @@ fun GlassChip(
     selected: Boolean = false,
     onVideo: Boolean = false,
     height: Dp = 28.dp,
+    onLongClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -240,19 +316,20 @@ fun GlassChip(
                     } else {
                         Modifier
                     },
-                ).clickable(
+                ).combinedClickable(
                     interactionSource = interaction,
                     indication = androidx.compose.material3.ripple(bounded = true),
                     role = Role.Switch,
+                    onLongClick = onLongClick,
                     onClick = onClick,
                 ).padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (leading != null) {
                     leading()
-                    if (label.isNotEmpty()) androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
+                    if (label.isNotEmpty()) Spacer(Modifier.size(4.dp))
                 }
                 if (label.isNotEmpty()) {
                     Text(
@@ -269,8 +346,8 @@ fun GlassChip(
 }
 
 /**
- * The soft, colourful backdrop glass panes sit on: two blurred-looking radial glows in the theme's
- * accent colours over the background. Gives the translucent cards something to refract.
+ * The colourful backdrop glass cards sit on: soft radial glows in the theme's accent colours. The
+ * backdrop is its own Haze source, so every [liquidGlass] card inside [content] really blurs it.
  */
 @Composable
 fun YawsGlassBackdrop(
@@ -279,37 +356,51 @@ fun YawsGlassBackdrop(
 ) {
     val scheme = MaterialTheme.colorScheme
     val dark = YawsGlass.isDark(scheme)
-    val glowA = scheme.primary.copy(alpha = if (dark) 0.22f else 0.16f)
-    val glowB = scheme.tertiary.copy(alpha = if (dark) 0.18f else 0.14f)
+    val glowA = scheme.primary.copy(alpha = if (dark) 0.34f else 0.26f)
+    val glowB = scheme.tertiary.copy(alpha = if (dark) 0.30f else 0.22f)
+    val glowC = scheme.secondary.copy(alpha = if (dark) 0.22f else 0.16f)
     val background = scheme.background
-    Box(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .drawBehind {
-                    drawRect(background)
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(glowA, Color.Transparent),
-                            center = Offset(size.width * 0.15f, size.height * 0.12f),
-                            radius = size.maxDimension * 0.55f,
-                        ),
-                    )
-                    drawRect(
-                        Brush.radialGradient(
-                            colors = listOf(glowB, Color.Transparent),
-                            center = Offset(size.width * 0.9f, size.height * 0.65f),
-                            radius = size.maxDimension * 0.6f,
-                        ),
-                    )
-                },
-        content = content,
-    )
+    val backdrop = rememberYawsHazeState()
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .hazeSource(backdrop)
+                    .drawBehind {
+                        drawRect(background)
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(glowA, Color.Transparent),
+                                center = Offset(size.width * 0.12f, size.height * 0.10f),
+                                radius = size.maxDimension * 0.55f,
+                            ),
+                        )
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(glowB, Color.Transparent),
+                                center = Offset(size.width * 0.92f, size.height * 0.55f),
+                                radius = size.maxDimension * 0.6f,
+                            ),
+                        )
+                        drawRect(
+                            Brush.radialGradient(
+                                colors = listOf(glowC, Color.Transparent),
+                                center = Offset(size.width * 0.3f, size.height * 0.95f),
+                                radius = size.maxDimension * 0.5f,
+                            ),
+                        )
+                    },
+        )
+        CompositionLocalProvider(LocalYawsHazeState provides backdrop) {
+            Box(modifier = Modifier.fillMaxSize(), content = content)
+        }
+    }
 }
 
 /**
  * Re-themes [content] with translucent container colours, so every Material card, list row and
- * sheet inside reads as frosted glass over [YawsGlassBackdrop].
+ * sheet inside reads as glass over whatever is behind it.
  */
 @Composable
 fun ProvideGlassColors(
@@ -333,4 +424,103 @@ fun ProvideGlassColors(
         shapes = MaterialTheme.shapes,
         content = content,
     )
+}
+
+/**
+ * A page frame with a liquid-glass top bar that the content scrolls *behind*: the content is the
+ * Haze source, the bar blurs it, and the whole page reaches up under the transparent status bar.
+ * The content gets the bar's height (status bar included) as its top padding; apply it as a lazy
+ * list's `contentPadding` so rows slide under the glass.
+ */
+@Composable
+fun YawsScaffold(
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = {},
+    snackbarHost: @Composable () -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.background,
+    underStatusBar: Boolean = true,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    val density = LocalDensity.current
+    val statusTopPx = if (underStatusBar) WindowInsets.statusBars.getTop(density) else 0
+    val statusTop = with(density) { statusTopPx.toDp() }
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val barHeight = if (barHeightPx > 0) with(density) { barHeightPx.toDp() } else statusTop + 64.dp
+    val haze = rememberYawsHazeState()
+    Box(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .then(if (underStatusBar) Modifier.reachUnderStatusBar(statusTopPx) else Modifier),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .hazeSource(haze)
+                    .background(containerColor),
+        ) {
+            content(PaddingValues(top = barHeight))
+        }
+        CompositionLocalProvider(
+            LocalYawsHazeState provides haze,
+            LocalYawsBarGlassHost provides true,
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .onSizeChanged { barHeightPx = it.height }
+                        .liquidGlassBar(),
+            ) {
+                Spacer(Modifier.height(statusTop))
+                topBar()
+            }
+        }
+        Box(modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)) { floatingActionButton() }
+        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) { snackbarHost() }
+    }
+}
+
+/**
+ * A soft, colourful wash made from a video's thumbnail (tiny image scaled up, blurred again on
+ * Android 12+), so the glass buttons on the watch page have colour to refract.
+ */
+@Composable
+fun YawsArtBackdrop(
+    imageUrl: String?,
+    modifier: Modifier = Modifier,
+) {
+    if (imageUrl.isNullOrEmpty()) return
+    val context = LocalContext.current
+    val scheme = MaterialTheme.colorScheme
+    val dark = YawsGlass.isDark(scheme)
+    val request = remember(imageUrl) { ImageRequest.Builder(context).data(imageUrl).size(48, 27).build() }
+    val fade = scheme.background
+    Box(modifier = modifier) {
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = if (dark) 0.50f else 0.40f }
+                    .then(if (YawsGlass.cheapBlurAvailable) Modifier.blur(40.dp) else Modifier),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to fade.copy(alpha = 0.10f),
+                            0.6f to fade.copy(alpha = 0.55f),
+                            1f to fade.copy(alpha = 0.92f),
+                        ),
+                    ),
+        )
+    }
 }

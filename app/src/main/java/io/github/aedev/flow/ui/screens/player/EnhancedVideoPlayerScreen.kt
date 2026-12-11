@@ -119,6 +119,14 @@ internal fun EnhancedVideoPlayerScreen(
                 // The immersive light paints the page colour itself, under its light.
                 .then(if (immersive) Modifier else Modifier.background(MaterialTheme.colorScheme.background)),
     ) {
+        // YAWS v2: a soft wash of the video's colours behind the page, so the liquid-glass action
+        // buttons (like, save, share, download, subscribe) visibly refract something.
+        if (!immersive) {
+            io.github.aedev.flow.ui.yaws.YawsArtBackdrop(
+                imageUrl = video.thumbnailUrl,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
         val layoutMode =
             playerLayoutModeFor(
                 windowSizeClass = windowSizeClass,

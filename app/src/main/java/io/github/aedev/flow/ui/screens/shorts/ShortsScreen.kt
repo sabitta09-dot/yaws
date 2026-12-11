@@ -80,6 +80,8 @@ fun ShortsScreen(
     viewModel: ShortsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    // YAWS v2: Shorts are fully immersive: no status or navigation bar over the reel.
+    io.github.aedev.flow.ui.yaws.YawsImmersiveSystemBars()
     val playerPreferences = remember(context) { PlayerPreferences(context) }
     val reelSettings = rememberShortsReelSettings(playerPreferences)
     val uiState by viewModel.uiState.collectAsState()

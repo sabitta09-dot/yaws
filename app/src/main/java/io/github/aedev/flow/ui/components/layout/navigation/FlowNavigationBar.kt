@@ -43,7 +43,7 @@ internal fun FlowNavigationBar(
 
     ShortNavigationBar(
         // YAWS: a frosted glass bar over the blurred page instead of a solid surface.
-        modifier = modifier.liquidGlass(androidx.compose.ui.graphics.RectangleShape),
+        modifier = modifier.liquidGlass(androidx.compose.ui.graphics.RectangleShape, bar = true),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         arrangement =
             if (horizontalItems) ShortNavigationBarArrangement.Centered else ShortNavigationBarArrangement.EqualWeight,

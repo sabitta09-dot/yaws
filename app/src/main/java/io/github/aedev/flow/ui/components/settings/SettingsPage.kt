@@ -78,12 +78,10 @@ fun SettingsPage(
         if (index >= 0) listState.animateScrollToItem(index, HIGHLIGHT_VISIBLE_OFFSET_PX)
     }
 
-    // YAWS: every settings page is a stack of frosted-glass cards over a soft colourful backdrop.
-    io.github.aedev.flow.ui.yaws.YawsGlassBackdrop(modifier) {
-    io.github.aedev.flow.ui.yaws.ProvideGlassColors {
-    Scaffold(
-        modifier = Modifier,
-        contentWindowInsets = WindowInsets(0.dp),
+    // YAWS v2: every settings page is a stack of liquid-glass cards over a colourful backdrop, and
+    // the list scrolls behind a blurred glass top bar that reaches under the status bar.
+    io.github.aedev.flow.ui.yaws.YawsScaffold(
+        modifier = modifier,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             FlowTopBar(
@@ -93,36 +91,34 @@ fun SettingsPage(
                 actions = actions,
                 globalActions = FlowGlobalActionsMode.None,
             )
+            if (header != null) {
+                SettingsColumnFrame(Modifier.padding(horizontal = SettingsHorizontalPadding, vertical = 4.dp)) { header() }
+            }
         },
         snackbarHost = {
             snackbarHostState?.let { SnackbarHost(it, Modifier.floatAboveBottomChrome(LocalFlowBottomInsets.current)) }
         },
     ) { padding ->
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-        ) {
-            if (header != null) {
-                SettingsColumnFrame(Modifier.padding(horizontal = SettingsHorizontalPadding)) { header() }
-            }
-            val onTv = LocalDpadNavigation.current
-            CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(SettingsRowGap),
-                    contentPadding =
-                        PaddingValues(bottom = flowBottomContentPadding(SettingsBottomSpacing)),
-                ) {
-                    keys.reset()
-                    SettingsListScope(this, keys, onTv = onTv).content()
+        io.github.aedev.flow.ui.yaws.YawsGlassBackdrop {
+            io.github.aedev.flow.ui.yaws.ProvideGlassColors(alpha = 0.16f) {
+                val onTv = LocalDpadNavigation.current
+                CompositionLocalProvider(LocalSettingsHighlight provides highlight) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(SettingsRowGap),
+                        contentPadding =
+                            PaddingValues(
+                                top = padding.calculateTopPadding() + 8.dp,
+                                bottom = flowBottomContentPadding(SettingsBottomSpacing),
+                            ),
+                    ) {
+                        keys.reset()
+                        SettingsListScope(this, keys, onTv = onTv).content()
+                    }
                 }
             }
         }
-    }
-    }
     }
 }
 

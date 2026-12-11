@@ -98,8 +98,8 @@ fun LibraryScreen(
         }
     }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0.dp),
+    // YAWS v2: the library scrolls behind a blurred liquid-glass top bar.
+    io.github.aedev.flow.ui.yaws.YawsScaffold(
         topBar = { FlowTopBar(title = stringResource(R.string.library)) },
     ) { padding ->
         LazyColumn(
@@ -107,9 +107,12 @@ fun LibraryScreen(
             modifier =
                 modifier
                     .fillMaxSize()
-                    .padding(padding)
                     .background(MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(top = ListVerticalPadding, bottom = flowBottomContentPadding(ListVerticalPadding)),
+            contentPadding =
+                PaddingValues(
+                    top = padding.calculateTopPadding() + ListVerticalPadding,
+                    bottom = flowBottomContentPadding(ListVerticalPadding),
+                ),
             verticalArrangement = Arrangement.spacedBy(ShelfSpacing),
         ) {
             item(key = "recap", contentType = "recap") {

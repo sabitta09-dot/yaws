@@ -42,7 +42,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.aedev.flow.ui.yaws.glassRim
+import io.github.aedev.flow.ui.yaws.liquidGlass
 import io.github.aedev.flow.ui.utils.flowWindowDpSize
 import kotlinx.coroutines.launch
 
@@ -251,13 +251,15 @@ fun FlowBottomSheet(
                     .onSizeChanged { size -> sheetHeightPx = size.height }
                     .graphicsLayer {
                         translationY = dragRangePx(size.height) * (1f - progress.value)
-                    }.glassRim(shape, highlightFraction = 0.08f),
+                    }.liquidGlass(shape, bar = true),
             shape = shape,
-            // YAWS: liquid-glass sheets (player settings, quality, comments, description, queue...).
-            color = containerColor.copy(alpha = minOf(containerColor.alpha, 0.88f)),
+            // YAWS v2: liquid-glass sheets (player settings, quality, comments, description, queue...):
+            // the page behind is really blurred (see LocalYawsHazeState); a light veil keeps text readable.
+            color = containerColor.copy(alpha = minOf(containerColor.alpha, 0.34f)),
             tonalElevation = 0.dp,
         ) {
-            io.github.aedev.flow.ui.yaws.ProvideGlassColors(alpha = 0.55f) {
+            androidx.compose.runtime.CompositionLocalProvider(io.github.aedev.flow.ui.yaws.LocalYawsHazeState provides null) {
+            io.github.aedev.flow.ui.yaws.ProvideGlassColors(alpha = 0.30f) {
             Column(
                 modifier =
                     Modifier
@@ -278,6 +280,7 @@ fun FlowBottomSheet(
                     }
                 }
                 content()
+            }
             }
             }
         }

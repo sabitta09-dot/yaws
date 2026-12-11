@@ -163,9 +163,9 @@ fun TrendingScreen(
         failed = loaded == null || (loaded.now.isEmpty() && loaded.music.isEmpty())
     }
 
-    Scaffold(
+    // YAWS v2: the list scrolls behind a blurred liquid-glass top bar.
+    YawsScaffold(
         containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             FlowTopBar(
                 title = "Trending",
@@ -174,7 +174,7 @@ fun TrendingScreen(
             )
         },
     ) { padding ->
-        YawsGlassBackdrop(Modifier.padding(padding)) {
+        YawsGlassBackdrop {
             val loaded = content
             when {
                 loaded == null && !failed -> {
@@ -194,7 +194,7 @@ fun TrendingScreen(
                 }
 
                 loaded != null -> {
-                    TrendingList(loaded, onVideoClick)
+                    TrendingList(loaded, onVideoClick, padding.calculateTopPadding())
                 }
             }
         }
@@ -205,10 +205,11 @@ fun TrendingScreen(
 private fun TrendingList(
     content: TrendingContent,
     onVideoClick: (Video) -> Unit,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 140.dp, top = 8.dp),
+        contentPadding = PaddingValues(bottom = 140.dp, top = topPadding + 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (content.music.isNotEmpty()) {

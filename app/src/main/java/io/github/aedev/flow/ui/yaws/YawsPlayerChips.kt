@@ -6,6 +6,16 @@
 package io.github.aedev.flow.ui.yaws
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import kotlin.math.roundToInt
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,6 +78,7 @@ fun YawsPlayerChips(
     val dubLanguage by YawsDubbing.language.collectAsStateWithLifecycle()
     val status by YawsDubbing.status.collectAsStateWithLifecycle()
     var showDubDialog by remember { mutableStateOf(false) }
+    var showBoostSlider by remember { mutableStateOf(false) }
 
     LaunchedEffect(status) {
         val message = status ?: return@LaunchedEffect
@@ -79,21 +90,44 @@ fun YawsPlayerChips(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        GlassChip(
-            label = if (roomy) "Colour Boost" else "",
-            selected = boost,
-            onVideo = true,
-            height = height,
-            leading =
-                if (roomy) {
-                    null
-                } else {
-                    { Icon(Icons.Outlined.Palette, contentDescription = "Colour Boost", modifier = Modifier.size(16.dp), tint = Color.White) }
+        Box {
+            GlassChip(
+                label = if (roomy) "Colour Boost" else "",
+                selected = boost,
+                onVideo = true,
+                height = height,
+                leading =
+                    if (roomy) {
+                        null
+                    } else {
+                        { Icon(Icons.Outlined.Palette, contentDescription = "Colour Boost", modifier = Modifier.size(16.dp), tint = Color.White) }
+                    },
+                onClick = {
+                    YawsVideoFx.setColourBoost(context, !boost)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                 },
-            onClick = {
-                YawsVideoFx.setColourBoost(context, !boost)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
-            },
-        )
+                // YAWS v2: long-press for the intensity slider (turns Colour Boost on if it was off).
+                onLongClick = {
+                    if (!boost) {
+                        YawsVideoFx.setColourBoost(context, true)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                    }
+                    showBoostSlider = true
+                },
+            )
+            if (showBoostSlider) {
+                val density = LocalDensity.current
+                Popup(
+                    alignment = Alignment.BottomCenter,
+                    offset = IntOffset(0, with(density) { -(height + 10.dp).roundToPx() }),
+                    onDismissRequest = {
+                        showBoostSlider = false
+                        YawsVideoFx.setBoostLevel(context, YawsVideoFx.boostLevel.value, persist = true)
+                    },
+                    properties = PopupProperties(focusable = true),
+                ) {
+                    YawsBoostSlider()
+                }
+            }
+        }
         GlassChip(
             label = "HDR",
             selected = hdr,
@@ -115,6 +149,48 @@ fun YawsPlayerChips(
 
     if (showDubDialog) {
         YawsDubDialog(onDismiss = { showDubDialog = false })
+    }
+}
+
+/** The small liquid-glass popup that sets Colour Boost intensity live (0-100 %). */
+@Composable
+private fun YawsBoostSlider() {
+    val context = LocalContext.current
+    val saved by YawsVideoFx.boostLevel.collectAsStateWithLifecycle()
+    val boost by YawsVideoFx.colourBoost.collectAsStateWithLifecycle()
+    var level by remember { mutableFloatStateOf(saved) }
+    Column(
+        modifier =
+            Modifier
+                .width(248.dp)
+                .liquidGlass(RoundedCornerShape(22.dp), onVideo = true)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+            Spacer(Modifier.size(6.dp))
+            Text("Colour Boost", color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("${(level * 100).roundToInt()}%", color = Color.White, style = MaterialTheme.typography.labelLarge)
+        }
+        Slider(
+            value = level,
+            onValueChange = {
+                level = it
+                YawsVideoFx.setBoostLevel(context, it)
+            },
+            onValueChangeFinished = { YawsVideoFx.setBoostLevel(context, level, persist = true) },
+            valueRange = 0f..1f,
+            colors =
+                SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                ),
+        )
+        if (!boost) {
+            Text("Tap the chip to turn Colour Boost on", color = Color.White.copy(alpha = 0.75f), style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 

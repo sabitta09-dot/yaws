@@ -42,6 +42,8 @@ import io.github.aedev.flow.ui.LocalStatusBarHero
 import io.github.aedev.flow.ui.components.layout.navigation.flowUsesNavigationRail
 import io.github.aedev.flow.ui.theme.statusBarScrim
 import io.github.aedev.flow.ui.utils.rememberTouchExplorationEnabled
+import dev.chrisbanes.haze.hazeSource
+import io.github.aedev.flow.ui.yaws.liquidGlassBar
 import kotlin.math.roundToInt
 
 /** How far a [FlowScrollAwayLayout]'s header has scrolled away. Saved with the screen, so Back restores it. */
@@ -123,25 +125,43 @@ fun FlowScrollAwayLayout(
         modifier =
             modifier
                 .fillMaxSize()
-                .nestedScroll(behavior.nestedScrollConnection)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(scrim, size = Size(size.width, statusBarTopPx.toFloat()))
-                },
+                .nestedScroll(behavior.nestedScrollConnection),
     ) {
-        content(headerHeight)
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { size ->
-                        headerHeightPx = size.height
-                        state.barState.heightOffsetLimit = -size.height.toFloat()
-                    }.offset { IntOffset(0, state.barState.heightOffset.roundToInt()) }
-                    .background(ground),
+        // YAWS: the feed is the Haze source; the header and the status-bar strip are liquid glass
+        // that really blur it as it scrolls underneath.
+        val haze = io.github.aedev.flow.ui.yaws.rememberYawsHazeState()
+        Box(modifier = Modifier.fillMaxSize().hazeSource(haze).background(ground)) {
+            content(headerHeight)
+        }
+        androidx.compose.runtime.CompositionLocalProvider(
+            io.github.aedev.flow.ui.yaws.LocalYawsHazeState provides haze,
+            io.github.aedev.flow.ui.yaws.LocalYawsBarGlassHost provides true,
         ) {
-            Spacer(Modifier.height(statusBarTop))
-            header()
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { size ->
+                            headerHeightPx = size.height
+                            state.barState.heightOffsetLimit = -size.height.toFloat()
+                        }.offset { IntOffset(0, state.barState.heightOffset.roundToInt()) }
+                        .liquidGlassBar(),
+            ) {
+                Spacer(Modifier.height(statusBarTop))
+                header()
+            }
+            // Keeps the status icons readable once the header has scrolled away.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(statusBarTop)
+                        .drawWithContent {
+                            val hidden = (-state.barState.heightOffset / headerHeightPx.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+                            if (hidden > 0.5f) drawRect(scrim.copy(alpha = scrim.alpha * 0.6f), size = Size(size.width, statusBarTopPx.toFloat()))
+                            drawContent()
+                        },
+            )
         }
     }
 }

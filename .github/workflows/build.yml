@@ -67,9 +67,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tag="v1.0.${GITHUB_RUN_NUMBER}"
+          tag="v2.0.${GITHUB_RUN_NUMBER}"
           cat > notes.md <<NOTES
-          **YAWS ${tag}** — built from ${GITHUB_SHA::7}.
+          **YAWS v2 (${tag})** — built from ${GITHUB_SHA::7}.
+
+          What's new in v2: real liquid-glass blur on the top bars, bottom bar, sheets and Settings
+          cards; full-screen edge-to-edge layout (immersive landscape video and Shorts); long-press
+          Colour Boost for an intensity slider.
 
           **Which file?**
           - \`YAWS-arm64-v8a.apk\` — most phones made after 2017 (smaller download).
@@ -81,4 +85,4 @@ jobs:
           YAWS is a fork of [Flow](https://github.com/Flow-Tube/Flow) and is licensed under GPL-3.0.
           NOTES
           gh release create "$tag" dist/YAWS-universal.apk dist/YAWS-arm64-v8a.apk dist/YAWS-armeabi-v7a.apk dist/checksums.txt \
-            --target "$GITHUB_SHA" --title "YAWS ${tag}" --notes-file notes.md --latest
+            --target "$GITHUB_SHA" --title "YAWS v2" --notes-file notes.md --latest

@@ -41,6 +41,9 @@ object YawsVideoFx {
     private const val PREFS = "yaws_prefs"
     private const val KEY_BOOST = "colour_boost"
     private const val KEY_HDR = "simulated_hdr"
+    private const val KEY_BOOST_LEVEL = "colour_boost_level"
+    private const val DEFAULT_BOOST_LEVEL = 0.5f
+    private const val APPLY_DEBOUNCE_MS = 150L
     private const val LUT_SIZE = 33
 
     private val _colourBoost = MutableStateFlow(false)
@@ -48,6 +51,13 @@ object YawsVideoFx {
 
     private val _hdr = MutableStateFlow(false)
     val hdr: StateFlow<Boolean> = _hdr.asStateFlow()
+
+    /** Colour Boost intensity, 0..1 (0.5 is the v1 look). Saturation and contrast scale with it. */
+    private val _boostLevel = MutableStateFlow(DEFAULT_BOOST_LEVEL)
+    val boostLevel: StateFlow<Float> = _boostLevel.asStateFlow()
+
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val debouncedApply = Runnable { apply() }
 
     private var loaded = false
 
@@ -61,6 +71,7 @@ object YawsVideoFx {
         val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         _colourBoost.value = prefs.getBoolean(KEY_BOOST, false)
         _hdr.value = prefs.getBoolean(KEY_HDR, false)
+        _boostLevel.value = prefs.getFloat(KEY_BOOST_LEVEL, DEFAULT_BOOST_LEVEL).coerceIn(0f, 1f)
         loaded = true
     }
 
@@ -98,12 +109,34 @@ object YawsVideoFx {
         return apply()
     }
 
+    /**
+     * Sets the Colour Boost intensity while the slider moves. The picture is updated through the
+     * existing effect pipeline (no re-prepare), at most once every ~150 ms; [persist] saves it.
+     */
+    fun setBoostLevel(
+        context: Context,
+        level: Float,
+        persist: Boolean = false,
+    ) {
+        load(context)
+        _boostLevel.value = level.coerceIn(0f, 1f)
+        if (persist) save(context)
+        if (!_colourBoost.value) return
+        mainHandler.removeCallbacks(debouncedApply)
+        if (pipelinePlayer.get() != null && pipelinePlayer.get() === EnhancedPlayerManager.getInstance().getPlayer()) {
+            mainHandler.postDelayed(debouncedApply, APPLY_DEBOUNCE_MS)
+        } else if (persist) {
+            apply()
+        }
+    }
+
     private fun save(context: Context) {
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_BOOST, _colourBoost.value)
             .putBoolean(KEY_HDR, _hdr.value)
+            .putFloat(KEY_BOOST_LEVEL, _boostLevel.value)
             .apply()
     }
 
@@ -158,8 +191,12 @@ object YawsVideoFx {
             list += Brightness(0.03f)
         }
         if (_colourBoost.value) {
-            list += HslAdjustment.Builder().adjustSaturation(28f).build()
-            list += Contrast(0.12f)
+            val level = _boostLevel.value
+            // 0.5 (default) matches v1: +28 saturation, +0.12 contrast; 1.0 doubles it.
+            val saturation = 56f * level
+            val contrast = 0.24f * level
+            if (saturation > 0.5f) list += HslAdjustment.Builder().adjustSaturation(saturation).build()
+            if (contrast > 0.005f) list += Contrast(contrast)
         }
         return list
     }

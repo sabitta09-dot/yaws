@@ -183,7 +183,7 @@ internal fun FlowFloatingNavigationBar(
                         scaleX = scrubScale
                         scaleY = scrubScale
                         transformOrigin = TransformOrigin(0.5f, 1f)
-                    }.liquidGlass(FloatingToolbarDefaults.ContainerShape),
+                    }.liquidGlass(FloatingToolbarDefaults.ContainerShape, bar = true),
         ) {
             FloatingNavRow(
                 slots = slots,

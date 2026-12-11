@@ -149,7 +149,7 @@ fun FlowNavigationChrome(
                     ),
         ) {
             // YAWS: the page content is the Haze source the glass navigation bar blurs.
-            val hazeState = rememberHazeState()
+            val hazeState = io.github.aedev.flow.ui.yaws.rememberYawsHazeState()
             Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
                 content()
             }

@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.screens.player
 
+import dev.chrisbanes.haze.hazeSource
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -362,6 +363,9 @@ fun VideoPlayerHost(
             )
 
         FullscreenSidePanelGround(sidePanelState)
+        // YAWS v2: the watch page is the Haze source the player sheets (comments, description,
+        // queue, chapters, quality, settings) blur behind their liquid glass.
+        val playerHaze = io.github.aedev.flow.ui.yaws.rememberYawsHazeState()
         DraggablePlayerLayout(
             state = playerSheetState,
             progress = progressProvider,
@@ -410,7 +414,8 @@ fun VideoPlayerHost(
                     .align(Alignment.CenterStart)
                     .width(sidePanelState.playerWidth)
                     .fillMaxHeight()
-                    .then(sidePanelState.playerSlide(videoAspectRatio)),
+                    .then(sidePanelState.playerSlide(videoAspectRatio))
+                    .hazeSource(playerHaze),
             videoContent = { modifier ->
                 VideoStage(
                     modifier = modifier,
@@ -484,6 +489,7 @@ fun VideoPlayerHost(
             onNavigateToChannel = onNavigateToChannel,
         )
 
+        androidx.compose.runtime.CompositionLocalProvider(io.github.aedev.flow.ui.yaws.LocalYawsHazeState provides playerHaze) {
         VideoPlayerDialogs(
             session = stageSession,
             completeVideo = video,
@@ -496,5 +502,6 @@ fun VideoPlayerHost(
             onNavigateToShorts = onNavigateToShorts,
             onClose = onClose,
         )
+        }
     }
 }

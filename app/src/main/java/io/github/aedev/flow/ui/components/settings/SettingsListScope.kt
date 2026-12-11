@@ -1,5 +1,6 @@
 package io.github.aedev.flow.ui.components.settings
 
+import io.github.aedev.flow.ui.yaws.liquidGlass
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -86,7 +87,10 @@ class SettingsListScope internal constructor(
             lazy.item(key = keys.add(row.key)) {
                 val shape = flowRowGroupShape(index = index, count = built.size)
                 SettingsColumnFrame(Modifier.padding(horizontal = SettingsHorizontalPadding)) {
-                    SettingsHighlightFrame(key = row.key, shape = shape) { row.content(shape) }
+                    SettingsHighlightFrame(key = row.key, shape = shape) {
+                        // YAWS: each row is a pane of liquid glass over the page's colourful backdrop.
+                        androidx.compose.foundation.layout.Box(Modifier.liquidGlass(shape)) { row.content(shape) }
+                    }
                 }
             }
         }

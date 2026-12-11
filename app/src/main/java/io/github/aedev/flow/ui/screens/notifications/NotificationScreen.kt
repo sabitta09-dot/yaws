@@ -121,9 +121,9 @@ fun NotificationScreen(
         }
     }
 
-    Scaffold(
+    // YAWS v2: the inbox scrolls behind a blurred liquid-glass top bar.
+    io.github.aedev.flow.ui.yaws.YawsScaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        contentWindowInsets = WindowInsets(0.dp),
         snackbarHost = {
             SnackbarHost(snackbarHostState, Modifier.floatAboveBottomChrome(LocalFlowBottomInsets.current))
         },
@@ -146,14 +146,15 @@ fun NotificationScreen(
     ) { padding ->
         if (sections.isEmpty()) {
             EmptyInbox(onOpenSettings, Modifier.padding(padding))
-            return@Scaffold
+            return@YawsScaffold
         }
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = FlowMaxContentWidth).fillMaxWidth(),
                 contentPadding =
                     PaddingValues(
                         start = GroupPadding,
+                        top = padding.calculateTopPadding(),
                         end = GroupPadding,
                         bottom = flowBottomContentPadding(ListBottomPadding),
                     ),

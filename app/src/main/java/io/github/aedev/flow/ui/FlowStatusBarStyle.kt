@@ -67,12 +67,11 @@ internal fun ApplyStatusBarStyle(
         val coveredByDarkSurface = isFullscreen || isMusicPlayerImmersive || isShortsPlayer || videoPlayerExpanded || heroUnderStatusBar
         val shouldDrawBehindStatusBar = coveredByDarkSurface || pageUnderStatusBar
 
-        window.statusBarColor =
-            if (shouldDrawBehindStatusBar) {
-                android.graphics.Color.TRANSPARENT
-            } else {
-                colorScheme.background.toArgb()
-            }
+        // YAWS v2: always edge-to-edge: the status bar is never painted, the app draws behind it.
+        @Suppress("UNUSED_VARIABLE")
+        val drawsBehind = shouldDrawBehindStatusBar
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) window.isStatusBarContrastEnforced = false
 
         val musicImmersiveOnLightSurface =
             isMusicPlayerImmersive && musicPlayerOnThemeSurface && !isDarkTheme && !isFullscreen && !isShortsPlayer

@@ -30,9 +30,20 @@ object FlowTopBarDefaults {
     @Composable
     internal fun colors(): TopAppBarColors =
         TopAppBarDefaults.topAppBarColors(
-            // YAWS: a lightly translucent bar so it reads as glass over the page.
-            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
-            scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+            // YAWS: inside a glass host (YawsScaffold, the scroll-away header) the host draws the
+            // blurred glass, so the bar itself is clear; elsewhere it stays lightly translucent.
+            containerColor =
+                if (io.github.aedev.flow.ui.yaws.LocalYawsBarGlassHost.current) {
+                    androidx.compose.ui.graphics.Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.background.copy(alpha = 0.72f)
+                },
+            scrolledContainerColor =
+                if (io.github.aedev.flow.ui.yaws.LocalYawsBarGlassHost.current) {
+                    androidx.compose.ui.graphics.Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.surface.copy(alpha = 0.70f)
+                },
             titleContentColor = MaterialTheme.colorScheme.onBackground,
             navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -61,10 +61,10 @@ android {
         applicationId = "com.yaws.app"
         minSdk = 26
         targetSdk = 36
-        // CI numbers every build by its workflow run: v1.0.<run>.
+        // CI numbers every build by its workflow run: v2.0.<run> (YAWS v2). versionCode stays above v1's 100+run.
         val yawsRun = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
-        versionCode = 100 + yawsRun
-        versionName = "1.0.$yawsRun"
+        versionCode = 2000 + yawsRun
+        versionName = "2.0.$yawsRun"
 
         buildConfigField("int", "NIGHTLY_RUN", "0")
         buildConfigField("String", "APP_LANGUAGE_TAGS", "\"${(listOf("en") + translatedLocaleTags()).joinToString(",")}\"")

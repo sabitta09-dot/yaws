@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.FlowFilterChip
 
-private val ChipRowHeight = 48.dp
-private val ChipRowPadding = 12.dp
-private val ChipSpacing = 8.dp
+private val ChipRowHeight = 36.dp
+private val ChipRowPadding = 10.dp
+private val ChipSpacing = 6.dp
 
 /** The chips above the feed. They ride in Home's scroll-away header, so they move with the top bar. */
 @Composable
@@ -49,6 +49,7 @@ internal fun HomeChipRow(
                 label = label,
                 selected = chip.key == state.selected,
                 onClick = { onSelect(chip.key) },
+                compact = true,
                 modifier = Modifier.semantics { contentDescription = description },
             )
         }

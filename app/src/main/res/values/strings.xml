@@ -3035,7 +3035,7 @@
     <string name="fullscreen">Fullscreen</string>
     <string name="resize_to">Resize: %1$s</string>
     <string name="resize_fit">Fit</string>
-    <string name="resize_fill">Fill</string>
+    <string name="resize_fill">Stretch</string>
     <string name="resize_zoom">Zoom</string>
     <string name="player_zoomed_to_fill">Zoomed to fill</string>
     <string name="player_zoom_original">Original</string>

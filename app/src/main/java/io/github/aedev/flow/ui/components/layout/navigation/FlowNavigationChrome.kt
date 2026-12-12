@@ -44,7 +44,7 @@ import io.github.aedev.flow.ui.utils.LocalWindowIsLandscape
 import io.github.aedev.flow.ui.utils.LocalWindowSizeClass
 import io.github.aedev.flow.ui.utils.isExpandedWidth
 import io.github.aedev.flow.ui.utils.isMediumHeight
-import dev.chrisbanes.haze.hazeSource
+import io.github.aedev.flow.ui.yaws.yawsHazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 
@@ -56,7 +56,7 @@ object FlowNavigationDefaults {
      * The bar's height above the system navigation inset: Material's short navigation bar
      * container. The bar reports its real height, which grows past this at large font scales.
      */
-    val BarHeight: Dp = 64.dp
+    val BarHeight: Dp = 56.dp
 
     /** One tab of the floating bar; shrunk, the bar is this plus the toolbar's side padding. */
     val FloatingItemSize: Dp = FloatingNavItemHeight
@@ -150,7 +150,7 @@ fun FlowNavigationChrome(
         ) {
             // YAWS: the page content is the Haze source the glass navigation bar blurs.
             val hazeState = io.github.aedev.flow.ui.yaws.rememberYawsHazeState()
-            Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+            Box(modifier = Modifier.fillMaxSize().yawsHazeSource(hazeState)) {
                 content()
             }
             if (!usesRail) {

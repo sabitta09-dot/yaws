@@ -166,7 +166,9 @@ fun HomeScreen(
                             style =
                                 MaterialTheme.typography.titleLarge.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.sp,
+                                    letterSpacing = 0.5.sp,
+                                    fontSize = 20.sp,
+                                    lineHeight = 24.sp,
                                 ),
                         )
                     },
@@ -175,7 +177,7 @@ fun HomeScreen(
                             {
                                 FlowHeaderLogoIcon(
                                     isDeepFlowActive = deepFlowActive,
-                                    modifier = Modifier.size(32.dp).then(logoClicks),
+                                    modifier = Modifier.padding(start = 4.dp).size(24.dp).then(logoClicks),
                                 )
                             }
                         } else {

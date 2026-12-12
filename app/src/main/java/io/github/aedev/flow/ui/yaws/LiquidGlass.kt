@@ -15,10 +15,8 @@
  *  - VideoPlayerHost: the player sheets (comments, description, queue, quality...) over the watch page.
  *  - [YawsGlassBackdrop]: glass cards (Settings, Trending) over a colourful backdrop.
  *
- * Blur engine: Haze uses RenderEffect on Android 12+ and RenderScript on Android 8-11, so bars and
- * sheets get a real blur on every supported phone ([rememberYawsHazeState] enables it everywhere).
- * Small in-content cards only blur on Android 12+ (cheap on the GPU there); on older phones they use
- * a frosted fallback tint instead, which keeps scrolling smooth.
+ * Blur engine (v2.1): Haze's GPU RenderEffect blur on Android 12+, for bars and sheets only.
+ * Android 8-11 and every in-content card/row/chip use a frosted tint, which keeps weak phones smooth.
  */
 package io.github.aedev.flow.ui.yaws
 
@@ -104,21 +102,31 @@ val LocalYawsGlassBlur = staticCompositionLocalOf { true }
 /** True while a [YawsScaffold] or the scroll-away header draws the glass behind a FlowTopBar. */
 val LocalYawsBarGlassHost = staticCompositionLocalOf { false }
 
-/** A Haze state with blur on for every Android version (RenderScript below Android 12). */
+/**
+ * A Haze state. YAWS v2.1: real blur only on Android 12+ (GPU RenderEffect). The RenderScript
+ * fallback on Android 8-11 copied the page to a bitmap every frame and made weak phones stutter,
+ * so those phones get the frosted tint instead.
+ */
 @Composable
-fun rememberYawsHazeState(): HazeState = rememberHazeState(blurEnabled = true)
+fun rememberYawsHazeState(): HazeState = rememberHazeState(blurEnabled = YawsGlass.blurSupported)
+
+/** Marks the layer glass bars blur; a no-op where blur is off (nothing records the page then). */
+fun Modifier.yawsHazeSource(state: HazeState): Modifier = if (YawsGlass.blurSupported) this.hazeSource(state) else this
 
 object YawsGlass {
     val PillShape: Shape = CircleShape
     val CardShape: Shape = RoundedCornerShape(24.dp)
     val RimWidth: Dp = 1.dp
-    val BlurRadius: Dp = 26.dp
+    val BlurRadius: Dp = 16.dp
 
     /** Fill used on video, where the picture can't be blurred: a dark smoked glass. */
     val OnVideoFill = Color(0xFF0E0F13).copy(alpha = 0.50f)
 
-    /** Real blur on Android 12+ for in-content cards; bars and sheets blur on every version. */
-    val cheapBlurAvailable: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    /** Real blur only on Android 12+, and only for bars and sheets (never per-item cards). */
+    val blurSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+    /** Kept for callers: true when the GPU blur path exists. */
+    val cheapBlurAvailable: Boolean = blurSupported
 
     fun isDark(scheme: ColorScheme): Boolean = scheme.surface.luminance() < 0.5f
 
@@ -170,8 +178,11 @@ fun Modifier.liquidGlass(
     composed {
         val scheme = MaterialTheme.colorScheme
         val dark = onVideo || YawsGlass.isDark(scheme)
-        val haze = if (onVideo || !useBlur || !LocalYawsGlassBlur.current) null else LocalYawsHazeState.current
-        val blurOn = bar || YawsGlass.cheapBlurAvailable
+        // YAWS v2.1 (performance): only bars and sheets blur, and only on Android 12+. Cards, rows,
+        // chips and buttons use the tint, so long lists never run one blur per item.
+        val haze =
+            if (onVideo || !useBlur || !bar || !YawsGlass.blurSupported || !LocalYawsGlassBlur.current) null else LocalYawsHazeState.current
+        val blurOn = YawsGlass.blurSupported
         // Bars/sheets get a dense frost when they can't blur; cards stay clearer so the colour shows.
         val frosted = YawsGlass.frostedTint(scheme).let { if (bar) it else it.copy(alpha = if (dark) 0.40f else 0.46f) }
         val base = this.clip(shape)
@@ -186,7 +197,7 @@ fun Modifier.liquidGlass(
                                 backgroundColor = scheme.background,
                                 tint = HazeTint(YawsGlass.blurTint(scheme)),
                                 blurRadius = YawsGlass.BlurRadius,
-                                noiseFactor = 0.05f,
+                                noiseFactor = 0f,
                                 fallbackTint = HazeTint(frosted),
                             ),
                     ) {
@@ -300,6 +311,8 @@ fun GlassChip(
     height: Dp = 28.dp,
     onLongClick: (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    fontSize: androidx.compose.ui.unit.TextUnit = androidx.compose.ui.unit.TextUnit.Unspecified,
+    horizontalPadding: Dp = 11.dp,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val accent = MaterialTheme.colorScheme.primary
@@ -322,7 +335,7 @@ fun GlassChip(
                     role = Role.Switch,
                     onLongClick = onLongClick,
                     onClick = onClick,
-                ).padding(horizontal = 11.dp),
+                ).padding(horizontal = horizontalPadding),
         contentAlignment = Alignment.Center,
     ) {
         CompositionLocalProvider(LocalContentColor provides contentColor) {
@@ -336,6 +349,7 @@ fun GlassChip(
                         text = label,
                         color = contentColor,
                         style = MaterialTheme.typography.labelLarge,
+                        fontSize = fontSize,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
@@ -360,13 +374,11 @@ fun YawsGlassBackdrop(
     val glowB = scheme.tertiary.copy(alpha = if (dark) 0.30f else 0.22f)
     val glowC = scheme.secondary.copy(alpha = if (dark) 0.22f else 0.16f)
     val background = scheme.background
-    val backdrop = rememberYawsHazeState()
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier =
                 Modifier
                     .matchParentSize()
-                    .hazeSource(backdrop)
                     .drawBehind {
                         drawRect(background)
                         drawRect(
@@ -392,9 +404,8 @@ fun YawsGlassBackdrop(
                         )
                     },
         )
-        CompositionLocalProvider(LocalYawsHazeState provides backdrop) {
-            Box(modifier = Modifier.fillMaxSize(), content = content)
-        }
+        // Cards over the backdrop use the tint (no per-card blur), so nothing records it.
+        Box(modifier = Modifier.fillMaxSize(), content = content)
     }
 }
 
@@ -446,7 +457,7 @@ fun YawsScaffold(
     val statusTopPx = if (underStatusBar) WindowInsets.statusBars.getTop(density) else 0
     val statusTop = with(density) { statusTopPx.toDp() }
     var barHeightPx by remember { mutableIntStateOf(0) }
-    val barHeight = if (barHeightPx > 0) with(density) { barHeightPx.toDp() } else statusTop + 64.dp
+    val barHeight = if (barHeightPx > 0) with(density) { barHeightPx.toDp() } else statusTop + 48.dp
     val haze = rememberYawsHazeState()
     Box(
         modifier =
@@ -458,7 +469,7 @@ fun YawsScaffold(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .hazeSource(haze)
+                    .yawsHazeSource(haze)
                     .background(containerColor),
         ) {
             content(PaddingValues(top = barHeight))
@@ -507,8 +518,8 @@ fun YawsArtBackdrop(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .graphicsLayer { alpha = if (dark) 0.50f else 0.40f }
-                    .then(if (YawsGlass.cheapBlurAvailable) Modifier.blur(40.dp) else Modifier),
+                    // YAWS v2.1: no full-screen blur pass; the 48x27 image scaled up is already soft.
+                    .graphicsLayer { alpha = if (dark) 0.50f else 0.40f },
         )
         Box(
             modifier =
@@ -522,5 +533,35 @@ fun YawsArtBackdrop(
                         ),
                     ),
         )
+    }
+}
+
+/**
+ * YAWS v2.1: draws [content] (Material icon buttons, which are 48 dp touch targets with 24 dp
+ * icons) at [scale] and reports the scaled size to the layout, so a top-bar action capsule is
+ * really slimmer (0.75 -> 36 dp tall, 18 dp icons) without rewriting every screen's buttons.
+ */
+@Composable
+fun YawsCompact(
+    scale: Float,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    androidx.compose.ui.layout.Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val loose = androidx.compose.ui.unit.Constraints()
+        val placeables = measurables.map { it.measure(loose) }
+        val w = placeables.maxOfOrNull { it.width } ?: 0
+        val h = placeables.maxOfOrNull { it.height } ?: 0
+        val sw = (w * scale).toInt().coerceAtMost(constraints.maxWidth)
+        val sh = (h * scale).toInt().coerceAtMost(constraints.maxHeight)
+        layout(sw, sh) {
+            placeables.forEach { p ->
+                p.placeWithLayer(0, 0) {
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                }
+            }
+        }
     }
 }

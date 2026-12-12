@@ -69,8 +69,11 @@ fun YawsPlayerChips(
 ) {
     val context = LocalContext.current
     LaunchedEffect(Unit) {
-        YawsVideoFx.load(context)
-        YawsDubbing.load(context)
+        io.github.aedev.flow.player.yaws.YawsSafe.appContext = context.applicationContext
+        io.github.aedev.flow.player.yaws.YawsSafe.run("YAWS") {
+            YawsVideoFx.load(context)
+            YawsDubbing.load(context)
+        }
     }
     val boost by YawsVideoFx.colourBoost.collectAsStateWithLifecycle()
     val hdr by YawsVideoFx.hdr.collectAsStateWithLifecycle()
@@ -103,12 +106,12 @@ fun YawsPlayerChips(
                         { Icon(Icons.Outlined.Palette, contentDescription = "Colour Boost", modifier = Modifier.size(16.dp), tint = Color.White) }
                     },
                 onClick = {
-                    YawsVideoFx.setColourBoost(context, !boost)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                    io.github.aedev.flow.player.yaws.YawsSafe.run("Colour Boost") { YawsVideoFx.setColourBoost(context, !boost) }?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                 },
                 // YAWS v2: long-press for the intensity slider (turns Colour Boost on if it was off).
                 onLongClick = {
                     if (!boost) {
-                        YawsVideoFx.setColourBoost(context, true)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                        io.github.aedev.flow.player.yaws.YawsSafe.run("Colour Boost") { YawsVideoFx.setColourBoost(context, true) }?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                     }
                     showBoostSlider = true
                 },
@@ -134,7 +137,7 @@ fun YawsPlayerChips(
             onVideo = true,
             height = height,
             onClick = {
-                YawsVideoFx.setHdr(context, !hdr)?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                io.github.aedev.flow.player.yaws.YawsSafe.run("HDR") { YawsVideoFx.setHdr(context, !hdr) }?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
             },
         )
         GlassChip(
@@ -177,9 +180,9 @@ private fun YawsBoostSlider() {
             value = level,
             onValueChange = {
                 level = it
-                YawsVideoFx.setBoostLevel(context, it)
+                io.github.aedev.flow.player.yaws.YawsSafe.run("Colour Boost") { YawsVideoFx.setBoostLevel(context, it) }
             },
-            onValueChangeFinished = { YawsVideoFx.setBoostLevel(context, level, persist = true) },
+            onValueChangeFinished = { io.github.aedev.flow.player.yaws.YawsSafe.run("Colour Boost") { YawsVideoFx.setBoostLevel(context, level, persist = true) } },
             valueRange = 0f..1f,
             colors =
                 SliderDefaults.colors(
@@ -283,14 +286,14 @@ fun YawsDubDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 YawsDubbing.saveProSettings(context, proEnabled, proKey, proVoice)
-                YawsDubbing.start(context, selected)
+                io.github.aedev.flow.player.yaws.YawsSafe.run("AI Dub") { YawsDubbing.start(context, selected) }
                 onDismiss()
             }) { Text(if (active) "Switch language" else "Dub video") }
         },
         dismissButton = {
             if (active) {
                 TextButton(onClick = {
-                    YawsDubbing.stop()
+                    io.github.aedev.flow.player.yaws.YawsSafe.run("AI Dub") { YawsDubbing.stop() }
                     onDismiss()
                 }) { Text("Stop dubbing") }
             } else {

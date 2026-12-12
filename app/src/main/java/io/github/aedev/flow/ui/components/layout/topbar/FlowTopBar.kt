@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.yaws.liquidGlass
@@ -111,11 +112,13 @@ fun FlowTopBar(
                     io.github.aedev.flow.ui.yaws.GlassIconButton(
                         onClick = onBack,
                         modifier = androidx.compose.ui.Modifier.padding(start = 6.dp),
+                        size = 34.dp,
                         contentDescription = stringResource(R.string.btn_back),
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.btn_back),
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
@@ -124,16 +127,26 @@ fun FlowTopBar(
         actions = {
             // YAWS: the bar's actions (search, notifications, settings, profile) sit together in
             // one liquid-glass capsule, like iOS toolbars. An empty group draws nothing.
-            androidx.compose.foundation.layout.Row(
-                modifier = Modifier.padding(end = 6.dp).liquidGlass(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            // YAWS v2.1: slim iOS-like capsule: 36 dp tall, ~22 dp icons, ~29 dp avatar.
+            io.github.aedev.flow.ui.yaws.YawsCompact(
+                scale = FlowTopBarDefaults.ActionScale,
+                modifier = Modifier.padding(end = 8.dp).liquidGlass(),
             ) {
-                actions()
-                if (showGlobalActions) {
-                    FlowGlobalActionsRow(crowded)
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalMinimumInteractiveComponentSize provides FlowTopBarDefaults.ActionTarget,
+                ) {
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        actions()
+                        if (showGlobalActions) {
+                            FlowGlobalActionsRow(crowded)
+                        }
+                    }
                 }
             }
         },
+        expandedHeight = FlowTopBarDefaults.BarHeight,
         colors = FlowTopBarDefaults.colors(),
         windowInsets = windowInsets,
     )

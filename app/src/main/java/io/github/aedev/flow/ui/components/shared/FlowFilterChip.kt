@@ -6,7 +6,10 @@
 
 package io.github.aedev.flow.ui.components.shared
 
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -30,20 +33,28 @@ fun FlowFilterChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        label = {
-            Text(
-                text = label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        },
-        shapes = FilterChipDefaults.shapes(),
-        modifier = modifier,
-    )
+    // YAWS v2.1: [compact] chips (Home header) are 30 dp tall with 13 sp text.
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalMinimumInteractiveComponentSize provides
+            if (compact) androidx.compose.ui.unit.Dp.Unspecified else androidx.compose.material3.LocalMinimumInteractiveComponentSize.current,
+    ) {
+        FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = {
+                Text(
+                    text = label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontSize = if (compact) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
+                )
+            },
+            shapes = FilterChipDefaults.shapes(),
+            modifier = if (compact) modifier.height(30.dp) else modifier,
+        )
+    }
 }
 
 /**

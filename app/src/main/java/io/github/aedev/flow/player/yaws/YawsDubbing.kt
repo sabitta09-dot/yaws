@@ -115,7 +115,8 @@ object YawsDubbing {
     private val _language = MutableStateFlow("hi")
     val language: StateFlow<String> = _language.asStateFlow()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // YAWS v2.1: a failure anywhere in dubbing shows a toast instead of crashing the app.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + YawsSafe.handler("AI Dub"))
     private val http =
         OkHttpClient
             .Builder()

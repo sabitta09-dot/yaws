@@ -1,6 +1,6 @@
 package io.github.aedev.flow.ui.screens.player
 
-import dev.chrisbanes.haze.hazeSource
+import io.github.aedev.flow.ui.yaws.yawsHazeSource
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
@@ -415,7 +415,7 @@ fun VideoPlayerHost(
                     .width(sidePanelState.playerWidth)
                     .fillMaxHeight()
                     .then(sidePanelState.playerSlide(videoAspectRatio))
-                    .hazeSource(playerHaze),
+                    .yawsHazeSource(playerHaze),
             videoContent = { modifier ->
                 VideoStage(
                     modifier = modifier,

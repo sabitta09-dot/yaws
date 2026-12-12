@@ -27,7 +27,8 @@ class PlayerScreenState {
     var isFullscreen: Boolean
         get() = fullscreenShown
         set(value) {
-            if (value != fullscreenShown) resizeModeOverride = null
+            // YAWS: a new fullscreen session starts with the viewer's remembered choice.
+            if (value != fullscreenShown) resizeModeOverride = io.github.aedev.flow.player.yaws.YawsResizePref.saved
             fullscreenShown = value
         }
     var isFullscreenPortrait by mutableStateOf(false)
@@ -96,7 +97,7 @@ class PlayerScreenState {
     var selectedTranscriptUrl by mutableStateOf<String?>(null)
 
     /** The fullscreen button's pick for this fullscreen session; null follows the settings. */
-    var resizeModeOverride by mutableStateOf<Int?>(null)
+    var resizeModeOverride by mutableStateOf<Int?>(io.github.aedev.flow.player.yaws.YawsResizePref.saved)
 
     /** False once the fullscreen button has picked Fill or Zoom. */
     val fitChosen: Boolean get() = resizeModeOverride.let { it == null || it == PlayerResizeMode.FIT }
@@ -209,12 +210,14 @@ class PlayerScreenState {
     fun cycleResizeMode(current: Int) {
         val next = PlayerResizeMode.next(current)
         resizeModeOverride = next
+        io.github.aedev.flow.player.yaws.YawsResizePref.save(next)
         announceZoom(resizeModeLabel(next), fromButton = true)
     }
 
     /** A pinch switched the picture to [mode], which draws it unzoomed. */
     fun pinchToResizeMode(mode: Int) {
         resizeModeOverride = mode
+        io.github.aedev.flow.player.yaws.YawsResizePref.save(mode)
         zoomScale = 1f
         zoomOffsetX = 0f
         zoomOffsetY = 0f

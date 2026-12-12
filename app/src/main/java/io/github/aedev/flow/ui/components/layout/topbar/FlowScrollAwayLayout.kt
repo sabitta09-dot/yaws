@@ -42,7 +42,7 @@ import io.github.aedev.flow.ui.LocalStatusBarHero
 import io.github.aedev.flow.ui.components.layout.navigation.flowUsesNavigationRail
 import io.github.aedev.flow.ui.theme.statusBarScrim
 import io.github.aedev.flow.ui.utils.rememberTouchExplorationEnabled
-import dev.chrisbanes.haze.hazeSource
+import io.github.aedev.flow.ui.yaws.yawsHazeSource
 import io.github.aedev.flow.ui.yaws.liquidGlassBar
 import kotlin.math.roundToInt
 
@@ -130,7 +130,7 @@ fun FlowScrollAwayLayout(
         // YAWS: the feed is the Haze source; the header and the status-bar strip are liquid glass
         // that really blur it as it scrolls underneath.
         val haze = io.github.aedev.flow.ui.yaws.rememberYawsHazeState()
-        Box(modifier = Modifier.fillMaxSize().hazeSource(haze).background(ground)) {
+        Box(modifier = Modifier.fillMaxSize().yawsHazeSource(haze).background(ground)) {
             content(headerHeight)
         }
         androidx.compose.runtime.CompositionLocalProvider(

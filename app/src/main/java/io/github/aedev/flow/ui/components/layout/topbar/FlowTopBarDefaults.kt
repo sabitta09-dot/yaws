@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Shared look of every non-player top bar.
@@ -49,9 +50,21 @@ object FlowTopBarDefaults {
             actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+    /** YAWS v2.1: slim iOS-like bar height (Material's is 64 dp). */
+    val BarHeight = 46.dp
+
+    /** Icon buttons inside the action capsule: 40 dp targets drawn at 0.9 -> 36 dp, 21.6 dp icons. */
+    val ActionTarget = 40.dp
+    const val ActionScale = 0.9f
+
     val titleStyle: TextStyle
-        @Composable get() = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+        @Composable get() =
+            MaterialTheme.typography.titleLarge.copy(
+                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+                lineHeight = 24.sp,
+            )
 
     val subtitleStyle: TextStyle
-        @Composable get() = MaterialTheme.typography.bodySmall
+        @Composable get() = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 13.sp)
 }

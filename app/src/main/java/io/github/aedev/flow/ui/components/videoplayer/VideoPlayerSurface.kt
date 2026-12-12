@@ -96,6 +96,10 @@ fun VideoPlayerSurface(
     var lastAudioOnlySkipLogKey by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
     val currentVideoId by rememberUpdatedState(video.id)
     var ambientVideoAspect by remember { mutableStateOf<Float?>(null) }
+    // YAWS v2.1: the source picture's own shape (from the decoder's input format, not the effect
+    // pipeline's output), used to draw Zoom / Stretch in Compose.
+    var yawsSourceAspect by remember { mutableStateOf(0f) }
+    val currentResizeMode by rememberUpdatedState(resizeMode)
     val currentSpherical by rememberUpdatedState(spherical)
     val currentSphericalTouch by rememberUpdatedState(sphericalTouch)
     val currentSphericalDragSpeed by rememberUpdatedState(sphericalDragSpeed)
@@ -194,6 +198,7 @@ fun VideoPlayerSurface(
                             ?.mediaId
                     if (playerMediaId == null || playerMediaId == currentVideoId) {
                         videoSize.toDisplayAspectRatioOrNull()?.let(reportAspectRatio)
+                        yawsSourceAspect = yawsSourceAspectOf(EnhancedPlayerManager.getInstance().getPlayer()) ?: 0f
                     }
                 }
             }
@@ -287,6 +292,7 @@ fun VideoPlayerSurface(
                         }
                         newPlayer?.addListener(videoSizeListener)
                         view.player = newPlayer
+                        yawsSourceAspect = yawsSourceAspectOf(newPlayer) ?: 0f
                         attachedVideoId = video.id
                         reportAspectRatio(
                             if (isVideoSwitch && !alreadyRenderingThisVideo) {
@@ -331,8 +337,13 @@ fun VideoPlayerSurface(
                         }
                     }
 
+                    // YAWS v2.1: the flat view always fits; Zoom and Stretch are drawn by scaling the
+                    // fitted picture in Compose (below). With Colour Boost / HDR on, Media3's effect
+                    // pipeline fits each frame inside the surface itself, so changing the view's
+                    // resize mode alone did nothing and the resize button looked dead.
+                    val yawsMode = if (spherical) resizeMode else 0
                     val desiredResizeMode =
-                        when (resizeMode) {
+                        when (yawsMode) {
                             0 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
                             1 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
                             2 -> androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
@@ -348,7 +359,30 @@ fun VideoPlayerSurface(
 
                     view.clipToCornerRadius(cornerRadiusPx)
                 },
-                modifier = Modifier.fillMaxSize().then(rememberPipSourceHintModifier(context as? Activity)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .then(rememberPipSourceHintModifier(context as? Activity))
+                        .graphicsLayer {
+                            val mode = currentResizeMode
+                            if (spherical || mode == 0) return@graphicsLayer
+                            val w = size.width
+                            val h = size.height
+                            if (w <= 0f || h <= 0f) return@graphicsLayer
+                            val aspect = yawsSourceAspect.takeIf { it > 0f } ?: ambientVideoAspect ?: (16f / 9f)
+                            val fitW = minOf(w, h * aspect)
+                            val fitH = fitW / aspect
+                            val sx = w / fitW
+                            val sy = h / fitH
+                            if (mode == 2) {
+                                val s = maxOf(sx, sy)
+                                scaleX = s
+                                scaleY = s
+                            } else {
+                                scaleX = sx
+                                scaleY = sy
+                            }
+                        },
             )
         }
         if (sphericalView != null) {
@@ -478,4 +512,15 @@ private fun rememberPipSourceHintModifier(activity: Activity?): Modifier {
                 }
             }
     }
+}
+
+/** The displayed shape of the video the decoder receives (rotation and pixel ratio applied). */
+private fun yawsSourceAspectOf(player: Player?): Float? {
+    val format = (player as? androidx.media3.exoplayer.ExoPlayer)?.videoFormat
+    if (format != null && format.width > 0 && format.height > 0) {
+        val par = if (format.pixelWidthHeightRatio > 0f) format.pixelWidthHeightRatio else 1f
+        val aspect = format.width * par / format.height
+        return if (format.rotationDegrees == 90 || format.rotationDegrees == 270) 1f / aspect else aspect
+    }
+    return player?.videoSize?.toDisplayAspectRatioOrNull()
 }

@@ -182,6 +182,11 @@ class MainActivity : ComponentActivity() {
                 }
         }
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        // YAWS v2.1: some OEM skins (ColorOS, MIUI) paint their own solid strip when the navigation
+        // bar colour is exactly transparent; a 1/255-alpha colour reads as "app draws here" and
+        // keeps the bar see-through, so the glass bottom bar shows behind the 3-button / gesture area.
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < 35) window.navigationBarColor = android.graphics.Color.argb(1, 0, 0, 0)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false

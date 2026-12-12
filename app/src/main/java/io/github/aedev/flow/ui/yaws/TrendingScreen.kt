@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.model.Video
@@ -158,7 +159,15 @@ fun TrendingScreen(
     LaunchedEffect(reload) {
         failed = false
         val region = runCatching { preferences.trendingRegion.first() }.getOrDefault("IN")
-        val loaded = runCatching { TrendingRepository.load(region, force = reload > 0) }.getOrNull()
+        val loaded =
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { TrendingRepository.load(region, force = reload > 0) }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                android.util.Log.w("YawsTrending", "Trending load failed", t)
+                null
+            }
         content = loaded
         failed = loaded == null || (loaded.now.isEmpty() && loaded.music.isEmpty())
     }
@@ -257,14 +266,9 @@ private fun TrendingCard(
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    AnimatedVisibility(
-        visible = shown,
-        enter =
-            fadeIn(spring(stiffness = Spring.StiffnessLow)) +
-                slideInVertically(spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessLow)) { it / 6 },
-    ) {
+    // YAWS v2.1 (performance): no per-card enter animation; it replayed a spring on every card each
+    // time it scrolled back into view.
+    run {
         Column(
             modifier =
                 (if (compact) Modifier.width(220.dp) else Modifier.fillMaxWidth())
@@ -334,7 +338,9 @@ fun TrendingChip(onClick: () -> Unit) {
     GlassChip(
         label = "Trending",
         onClick = onClick,
-        height = 32.dp,
-        leading = { Icon(Icons.Outlined.Whatshot, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color(0xFFFF6A3D)) },
+        height = 30.dp,
+        fontSize = 13.sp,
+        horizontalPadding = 10.dp,
+        leading = { Icon(Icons.Outlined.Whatshot, contentDescription = null, modifier = Modifier.size(15.dp), tint = Color(0xFFFF6A3D)) },
     )
 }

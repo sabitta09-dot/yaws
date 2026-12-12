@@ -23,9 +23,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Effect
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.effect.Brightness
-import androidx.media3.effect.Contrast
-import androidx.media3.effect.HslAdjustment
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.effect.SingleColorLut
 import androidx.media3.exoplayer.ExoPlayer
 import io.github.aedev.flow.player.EnhancedPlayerManager
@@ -42,9 +40,9 @@ object YawsVideoFx {
     private const val KEY_BOOST = "colour_boost"
     private const val KEY_HDR = "simulated_hdr"
     private const val KEY_BOOST_LEVEL = "colour_boost_level"
-    private const val DEFAULT_BOOST_LEVEL = 0.5f
+    private const val DEFAULT_BOOST_LEVEL = 0.4f
     private const val APPLY_DEBOUNCE_MS = 150L
-    private const val LUT_SIZE = 33
+    private const val LUT_SIZE = 48
 
     private val _colourBoost = MutableStateFlow(false)
     val colourBoost: StateFlow<Boolean> = _colourBoost.asStateFlow()
@@ -57,7 +55,7 @@ object YawsVideoFx {
     val boostLevel: StateFlow<Float> = _boostLevel.asStateFlow()
 
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val debouncedApply = Runnable { apply() }
+    private val debouncedApply = Runnable { YawsSafe.run("Colour Boost") { apply() } }
 
     private var loaded = false
 
@@ -81,6 +79,8 @@ object YawsVideoFx {
         player: ExoPlayer,
     ) {
         load(context)
+        YawsResizePref.init(context)
+        if (YawsSafe.appContext == null) YawsSafe.appContext = context.applicationContext
         val effects = effects()
         if (effects.isEmpty()) return
         runCatching {
@@ -172,33 +172,90 @@ object YawsVideoFx {
         }
     }
 
-    /** Media3 builds the effect pipeline on prepare, so a running player is prepared again in place. */
+    /**
+     * Media3 builds the effect pipeline on prepare, so a running player is prepared again in place.
+     * The track selection parameters (the viewer's chosen quality) are put back exactly, so the
+     * re-prepare never drops to a lower stream. It runs at most once per player.
+     */
     private fun reprepare(player: ExoPlayer) {
         if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_IDLE) return
         val position = player.currentPosition
         val index = player.currentMediaItemIndex
         val playWhenReady = player.playWhenReady
+        val trackParams = player.trackSelectionParameters
         player.stop()
+        player.trackSelectionParameters = trackParams
         player.prepare()
         player.seekTo(index, position)
         player.playWhenReady = playWhenReady
     }
 
+    /**
+     * YAWS v2.1 quality fix. v2 chained HslAdjustment (RGB -> HSL -> RGB) and Contrast as separate
+     * GPU passes, each rounding to an 8-bit texture, with a strong contrast that clipped highlights
+     * and shadows: soft, banded pictures. Now saturation, contrast and brightness are folded into a
+     * single colour matrix (one shader pass, one rounding, no resize: the output is the source
+     * size), with gentler, capped strengths. HDR keeps its tone curve LUT (finer, 48 steps) and
+     * shares that one matrix pass.
+     */
     private fun effects(): List<Effect> {
         val list = mutableListOf<Effect>()
+        var saturation = 1f
+        var contrast = 1f
+        var brightness = 0f
         if (_hdr.value) {
             hdrLut()?.let { list += it }
-            list += Brightness(0.03f)
+            brightness += 0.02f
         }
         if (_colourBoost.value) {
             val level = _boostLevel.value
-            // 0.5 (default) matches v1: +28 saturation, +0.12 contrast; 1.0 doubles it.
-            val saturation = 56f * level
-            val contrast = 0.24f * level
-            if (saturation > 0.5f) list += HslAdjustment.Builder().adjustSaturation(saturation).build()
-            if (contrast > 0.005f) list += Contrast(contrast)
+            // Default 0.4: +24% saturation, +6% contrast. Full: +60% saturation, +14% contrast.
+            saturation *= 1f + 0.6f * level
+            contrast *= 1f + 0.14f * level
+        }
+        if (saturation != 1f || contrast != 1f || brightness != 0f) {
+            list += YawsColorMatrix(saturation, contrast, brightness)
         }
         return list
+    }
+
+    /** Saturation (Rec. 709 luma kept), contrast around mid grey and brightness, as one RGB matrix. */
+    private class YawsColorMatrix(
+        saturation: Float,
+        contrast: Float,
+        brightness: Float,
+    ) : RgbMatrix {
+        private val matrix: FloatArray
+
+        init {
+            val lr = 0.2126f
+            val lg = 0.7152f
+            val lb = 0.0722f
+            val s = saturation
+            val k = contrast
+            val inv = 1f - s
+            // Row-major saturation matrix rows (out_r, out_g, out_b).
+            val m =
+                arrayOf(
+                    floatArrayOf(inv * lr + s, inv * lg, inv * lb),
+                    floatArrayOf(inv * lr, inv * lg + s, inv * lb),
+                    floatArrayOf(inv * lr, inv * lg, inv * lb + s),
+                )
+            val t = 0.5f * (1f - k) + brightness
+            // Column-major 4x4, translation in the last column (applied to RGBA with A = 1).
+            matrix =
+                floatArrayOf(
+                    k * m[0][0], k * m[1][0], k * m[2][0], 0f,
+                    k * m[0][1], k * m[1][1], k * m[2][1], 0f,
+                    k * m[0][2], k * m[1][2], k * m[2][2], 0f,
+                    t, t, t, 1f,
+                )
+        }
+
+        override fun getMatrix(
+            presentationTimeUs: Long,
+            useHdr: Boolean,
+        ): FloatArray = matrix
     }
 
     private fun hdrLut(): SingleColorLut? {

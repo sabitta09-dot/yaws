@@ -8,9 +8,14 @@ internal object PlayerResizeMode {
     const val FIT = 0
     const val FILL = 1
     const val ZOOM = 2
-    private const val COUNT = 3
 
-    fun next(mode: Int): Int = (mode + 1) % COUNT
+    /** YAWS: the button cycles Fit -> Zoom (crop to fill the screen) -> Stretch -> Fit. */
+    fun next(mode: Int): Int =
+        when (mode) {
+            FIT -> ZOOM
+            ZOOM -> FILL
+            else -> FIT
+        }
 }
 
 /**
